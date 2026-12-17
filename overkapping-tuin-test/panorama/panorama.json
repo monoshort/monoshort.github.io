@@ -1,0 +1,20 @@
+{
+  "name": "ChatGPT panorama of the owner's garden (processed 2026-12-17 11:17)",
+  "license": "own work (generated for the owner)",
+  "image4k": "panorama-4k.jpg",
+  "image2k": "panorama-2k.jpg",
+  "yawDeg": 0,
+  "horizonV": 0.5,
+  "cameraHeightM": 3.4,
+  "groundRadiusM": 18,
+  "sun": {
+    "azimuthDeg": 1.8,
+    "elevationDeg": 52.4,
+    "intensity": 2.6
+  },
+  "envIntensity": 1.0,
+  "version": 1797502630,
+  "wallScale": 0.318,
+  "centerZ": 3.5,
+  "tileColor": "#b3aaa0"
+}
