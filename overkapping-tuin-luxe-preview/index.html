@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#ffffff" />
   <title>Tuinoverkapping Twente – 3D configurator met tuin</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/overkapping-tuin-kopie/favicon-32x32.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/overkapping-tuin-kopie/apple-touch-icon.png" />
-  <script type="module" crossorigin src="./assets/index-BNXjK2w5.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DZvenhDh.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <style>.visual,#loading,#c3d{background:linear-gradient(180deg,#b8d3e8 0%,#dce8f0 56%,#c7d9b8 100%)!important}#loading{color:#004d3f!important;font-weight:650}</style>
+  <script type="text/x-sw-deferred" data-src="./assets/index-D8c9luSc.js"></script>
+  <link rel="x-sw-style" crossorigin href="./assets/index-Bgn6eusI.css">
 </head>
 <body>
   <div id="app">
@@ -103,5 +104,11 @@
       </div>
     </footer>
   </div>
+<script>(function(){var go=function(){document.querySelectorAll('link[rel="x-sw-style"]').forEach(function(l){l.rel='stylesheet';});document.querySelectorAll('script[type="text/x-sw-deferred"]').forEach(function(o){var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=o.getAttribute('data-src');document.head.appendChild(s);});};
+if(!('serviceWorker' in navigator)){go();return;}
+if(navigator.serviceWorker.controller){go();return;}
+var done=false;var reload=function(){if(done)return;done=true;location.reload();};
+navigator.serviceWorker.addEventListener('controllerchange',reload);
+navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(function(){return navigator.serviceWorker.ready;}).then(function(){setTimeout(function(){if(navigator.serviceWorker.controller)reload();else if(!sessionStorage.getItem('swr')){sessionStorage.setItem('swr','1');reload();}},350);});})();</script>
 </body>
 </html>
