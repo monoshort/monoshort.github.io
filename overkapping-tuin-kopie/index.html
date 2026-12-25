@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="nl">
 <head>
-  <meta name="robots" content="noindex" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
@@ -9,8 +8,9 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <script type="text/x-sw-deferred" data-src="./assets/index-C01Qhwgu.js"></script>
-  <link rel="x-sw-style" crossorigin href="./assets/index-TqWfgmOC.css">
+  <style>.visual,#loading,#c3d{background:linear-gradient(180deg,#b8d3e8 0%,#dce8f0 56%,#c7d9b8 100%)!important}#loading{color:#004d3f!important;font-weight:650}</style>
+  <script type="text/x-sw-deferred" data-src="./assets/index-pzqNkhnx.js"></script>
+  <link rel="x-sw-style" crossorigin href="./assets/index-CVX2NxOS.css">
 </head>
 <body>
   <div id="app">
@@ -102,6 +102,6 @@ if(!('serviceWorker' in navigator)){document.body.insertAdjacentHTML('afterbegin
 if(navigator.serviceWorker.controller){go();return;}
 var done=false;var reload=function(){if(done)return;done=true;location.reload();};
 navigator.serviceWorker.addEventListener('controllerchange',reload);
-navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(function(){return navigator.serviceWorker.ready;}).then(function(){setTimeout(function(){if(navigator.serviceWorker.controller)reload();else if(!sessionStorage.getItem('swr')){sessionStorage.setItem('swr','1');reload();}},1500);});})();</script>
+navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(function(){return navigator.serviceWorker.ready;}).then(function(){setTimeout(function(){if(navigator.serviceWorker.controller)reload();else if(!sessionStorage.getItem('swr')){sessionStorage.setItem('swr','1');reload();}},400);});})();</script>
 </body>
 </html>
