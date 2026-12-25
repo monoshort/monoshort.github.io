@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="nl">
 <head>
+  <meta name="robots" content="noindex" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
@@ -9,8 +10,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <style>.visual,#loading,#c3d{background:linear-gradient(180deg,#b8d3e8 0%,#dce8f0 56%,#c7d9b8 100%)!important}#loading{color:#004d3f!important;font-weight:650}</style>
-  <script type="text/x-sw-deferred" data-src="./assets/index-pzqNkhnx.js"></script>
-  <link rel="x-sw-style" crossorigin href="./assets/index-CVX2NxOS.css">
+  <script type="text/x-sw-deferred" data-src="./assets/index-D99zjnB4.js"></script>
+  <link rel="x-sw-style" crossorigin href="./assets/index-KEJvrtTJ.css">
 </head>
 <body>
   <div id="app">
@@ -56,7 +57,7 @@
     <main class="shell">
       <div id="viewport" class="visual">
         <canvas id="c3d" aria-label="3D-weergave van de overkapping"></canvas>
-        <div id="loading">Tuin en 3D-model laden…</div>
+        <div id="loading" role="status" aria-live="polite"><div class="ld-box"><span class="ld-spin" aria-hidden="true"></span><span class="ld-txt">3D-overkapping en tuin laden…</span></div></div>
         <div class="view-btns">
           <button type="button" data-act="view" data-id="default">Overzicht</button>
           <button type="button" data-act="view" data-id="front">Voorkant</button>
