@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=werkplaats20261226c">
+<link rel="stylesheet" href="style.css?v=werkplaats20261226d">
 </head>
 <body>
 <div class="app" id="app">
@@ -93,9 +93,15 @@
 
 <div class="print-book" id="printBook" aria-hidden="true"></div>
 
-<script src="data.js?v=werkplaats20261226c"></script>
-<script src="revit-drawings.js?v=werkplaats20261226c"></script>
-<script src="app.js?v=werkplaats20261226c"></script>
+<div class="revit-lightbox" id="revitLightbox" hidden role="dialog" aria-modal="true" aria-label="Revit-tekening vergroot">
+  <button type="button" class="revit-lightbox-close" id="btnLightboxClose">Sluiten ✕</button>
+  <img id="revitLightboxImg" alt="Revit-tekening">
+  <div class="revit-lightbox-cap">Direct uit Revit-export · tik om te sluiten</div>
+</div>
+
+<script src="data.js?v=werkplaats20261226d"></script>
+<script src="revit-drawings.js?v=werkplaats20261226d"></script>
+<script src="app.js?v=werkplaats20261226d"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {

@@ -1,13 +1,13 @@
 /* Werkplaatsgids offline-cache · Tuinoverkapping Twente */
-var CACHE = "werkplaats-v20261226c";
+var CACHE = "werkplaats-v20261226d";
 var CORE = [
   "./",
   "./index.html",
-  "./index.html?v=werkplaats20261226c",
-  "./style.css?v=werkplaats20261226c",
-  "./app.js?v=werkplaats20261226c",
-  "./data.js?v=werkplaats20261226c",
-  "./revit-drawings.js?v=werkplaats20261226c",
+  "./index.html?v=werkplaats20261226d",
+  "./style.css?v=werkplaats20261226d",
+  "./app.js?v=werkplaats20261226d",
+  "./data.js?v=werkplaats20261226d",
+  "./revit-drawings.js?v=werkplaats20261226d",
   "./manifest.webmanifest",
   "./icon.svg"
 ];

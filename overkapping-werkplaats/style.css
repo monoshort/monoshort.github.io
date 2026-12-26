@@ -808,3 +808,128 @@ body.tv .check { min-height: 48px; }
   .zaag-wrap { overflow: visible; }
   .zaag-table { overflow: visible; }
 }
+
+/* v20261226d: bijgesneden Revit-tekeningen, vergroten met tik, geen afknippen */
+.step1-tables > .overview-wrap { display: none; }
+.revit-fig img.revit-zoom { cursor: zoom-in; }
+.revit-lightbox[hidden] { display: none !important; }
+.revit-lightbox {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(10, 18, 14, .92);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 52px 16px 36px;
+}
+.revit-lightbox img { max-width: 98vw; max-height: calc(100dvh - 100px); width: auto; height: auto; object-fit: contain; background: #fff; border-radius: 6px; }
+.revit-lightbox-close {
+  position: absolute; top: 10px; right: 12px;
+  min-height: 44px; padding: 6px 16px; border-radius: 10px; border: 2px solid #fff;
+  background: #1e3d2f; color: #fff; font-weight: 800;
+}
+.revit-lightbox-cap { color: #fff; font-weight: 700; margin-top: 8px; }
+
+@media (min-width: 821px) and (max-width: 1180px) {
+  .order { flex: 0 0 auto; }
+  .order select { min-width: 0; max-width: none; width: auto; }
+  .side-overview .overview-one table { font-size: .74em; }
+  .side-overview .overview-one th, .side-overview .overview-one td { padding: 1px 5px; line-height: 1.15; }
+  .revit-dak, .revit-dak .dak-seq, .draw-body { min-width: 0; max-width: 100%; }
+  .revit-dak .dak-seq li { min-width: 0; flex: 1 1 0; }
+  .cut-cols { gap: 4px; }
+  .cut-cols table { font-size: .58em; }
+  .cut-cols th, .cut-cols td { padding: 1px 2px; white-space: normal; }
+  .cut-list .cut-cols td:first-child { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 820px) {
+  .timeline {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    overflow: visible;
+    gap: 3px;
+    padding: 6px 4px;
+  }
+  .tl-step {
+    flex: none;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    min-height: 52px;
+    padding: 3px 1px;
+    gap: 2px;
+  }
+  .tl-step .lbl { font-size: .52em; line-height: 1.05; white-space: normal; overflow-wrap: anywhere; }
+  .tl-step .num { width: 24px; height: 24px; font-size: .8em; }
+  .draw, .draw.step1, .draw-body, .tables, .step1-tables, .step1-revit, .tbl-wrap, .zaag-wrap, .zaag-table, .tbl-scroll {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .draw.step1 { overflow: hidden; }
+  .step1-revit { height: auto; overflow: visible; }
+  .step1-revit .revit-sections { height: auto; }
+  .step1-revit .revit-sec { min-height: 0; height: auto; }
+  .step1-revit .revit-fig { height: auto; }
+  .step1-revit .revit-fig img { max-width: 100%; width: 100%; height: auto; max-height: none; }
+  .tbl-scroll { overflow: visible; max-height: none; }
+  .overview-split { grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .overview-split table:nth-child(1) tbody tr:nth-child(n+7) { display: table-row; }
+  .overview-split table:nth-child(2) { display: none; }
+  .zaag-table, .zaag-table.two { grid-template-columns: minmax(0, 1fr); }
+  .zaag-table table, .overview-wrap table { width: 100%; table-layout: auto; }
+  .zaag-table td:nth-child(2) { white-space: normal; max-width: none; overflow: visible; text-overflow: clip; }
+  .zaag-tabs { flex-wrap: wrap; }
+}
+
+/* v20261226d-2 */
+@media (min-width: 821px) and (max-width: 1180px) {
+  .side .cut-list table { font-size: .56em; }
+  .side .cut-list th, .side .cut-list td { padding: 0 3px; line-height: 1.12; }
+  .side .cut-list td { white-space: nowrap; }
+  .side .cut-list .cut-title { margin-bottom: 2px; }
+}
+@media (max-width: 820px) {
+  .draw.step1 { height: auto; min-height: 0; }
+  .draw.step1 .draw-body { height: auto; flex: 0 0 auto; }
+  .step1-tables { flex: 0 0 auto; }
+  .step1-revit { flex: 0 0 auto; height: auto; }
+  .step1-revit .revit-sec { flex: 0 0 auto; height: auto; }
+  .zaag-table table { table-layout: fixed; width: 100%; }
+  .zaag-table table th, .zaag-table table td { overflow: hidden; }
+  .zaag-table .vorm svg { max-width: 100%; height: auto; }
+  .zaag-table .vorm { max-width: 100%; flex-wrap: wrap; }
+}
+
+/* v20261226d-3 */
+@media (min-width: 821px) and (max-width: 1180px) {
+  .zaag-table table { font-size: .63em; }
+  .revit-dak .dak-seq li { font-size: .68em; padding: 4px 4px; gap: 4px; }
+  .revit-dak .dak-seq li span { width: 22px; height: 22px; }
+}
+@media (min-width: 1181px) {
+  .order { flex: 0 0 auto; }
+}
+@media (max-width: 820px) {
+  .revit-dak, .revit-dak .dak-seq, .draw-body, .revit-pair { min-width: 0; max-width: 100%; width: 100%; }
+  .revit-dak .dak-seq { flex-wrap: wrap; }
+  .revit-dak .dak-seq li { flex: 1 1 45%; min-width: 0; }
+  .zaag-table table { font-size: .68em; }
+  .zaag-table th, .zaag-table td { padding: 1px 2px; }
+  .zaag-table th:nth-child(1), .zaag-table td:nth-child(1) { width: 26px; }
+  .zaag-table .vorm svg { max-height: 18px; }
+}
+@media (max-width: 820px) {
+  .zaag-table td, .zaag-table th { overflow-wrap: anywhere; word-break: break-word; }
+}
+@media (min-width: 821px) {
+  #pakBody { grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; }
+  #pakBody .pak-group.prominent { grid-column: 1 / -1; }
+}
+.revit-lightbox { padding: 64px 12px 34px; }
+.revit-lightbox img { max-height: calc(100dvh - 112px); }
+@media (min-width: 821px) {
+  #pakBody { gap: 6px; padding: 6px; }
+  #pakBody .pak-group { padding: 4px 6px; }
+  #pakBody .pak-row { min-height: 30px; padding: 2px 6px; margin-bottom: 3px; font-size: .82em; }
+  #pakBody h3 { margin: 0 0 3px; font-size: .9em; }
+}
+@media (min-width: 821px) { #pakBody { align-items: start; } }
