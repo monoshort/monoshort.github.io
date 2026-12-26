@@ -3,7 +3,7 @@
   "use strict";
 
   var STORE = "tt-werkplaats-gids-v1";
-  var BASE_URL = "https://monoshort.github.io/overkapping-werkplaats/?v=werkplaats20261226a";
+  var BASE_URL = "https://monoshort.github.io/overkapping-werkplaats/?v=werkplaats20261226b";
 
   /* Video-instructie per stap: vul hier later de echte videolink in.
      Leeg = de QR-code opent deze stap in de werkplaatsgids. */
@@ -34,7 +34,7 @@
   var state = load();
 
   function load() {
-    var s = { step: 1, done: {}, checks: {}, zaag: {}, order: "4000x3000", tv: false };
+    var s = { step: 1, done: {}, checks: {}, zaag: {}, pak: {}, niels: null, order: "4000x3000", tv: false };
     try {
       var raw = localStorage.getItem(STORE);
       if (raw) {
@@ -44,6 +44,8 @@
           s.done = p.done || {};
           s.checks = p.checks || {};
           s.zaag = p.zaag || {};
+          s.pak = p.pak || {};
+          s.niels = p.niels || null;
           s.order = ORDERS[p.order] ? p.order : "4000x3000";
           s.tv = !!p.tv;
         }
@@ -194,10 +196,11 @@
     g += dimV(Y(2772), Y(0), ox - 125, "2772 mm", { fs: 36 });
     // bekledingsregel
     var by = Y(0) + 150;
-    g += '<rect x="' + X(0) + '" y="' + by + '" width="' + 4000 * S + '" height="110" rx="10" fill="#fff8ec" stroke="#c9a46a" stroke-width="3"/>';
-    g += txt(X(0) + 16, by + 44, "Bekleding: start vanaf de hoek aan de groefkant met een HELE plank.", { fs: 30, w: 800 });
-    g += txt(X(0) + 16, by + 88, "Alleen de eindplank schulpen → minimaal 30 mm breed.", { fs: 30, w: 800, fill: "#b3261e" });
-        return svgWrap("0 0 1060 960", g, "HSB-wand met stijlen h.o.h. 610 mm");
+    g += '<rect x="' + X(0) + '" y="' + by + '" width="' + 4000 * S + '" height="146" rx="10" fill="#fff8ec" stroke="#c9a46a" stroke-width="3"/>';
+    g += txt(X(0) + 16, by + 40, "Bekleding: start vanaf de hoek aan de groefkant", { fs: 30, w: 800 });
+    g += txt(X(0) + 16, by + 78, "met een HELE plank.", { fs: 30, w: 800 });
+    g += txt(X(0) + 16, by + 116, "Alleen de eindplank schulpen → minimaal 30 mm breed.", { fs: 30, w: 800, fill: "#b3261e" });
+        return svgWrap("0 0 1060 1000", g, "HSB-wand met stijlen h.o.h. 610 mm");
   }
 
   function svgSchuifpui() {
@@ -286,7 +289,7 @@
         g += '<rect x="' + bx + '" y="' + y + '" width="' + bw + '" height="128" rx="16" fill="#ff9f1a" stroke="#b35c00" stroke-width="6"/>';
         g += '<circle cx="' + (bx + 64) + '" cy="' + (y + 64) + '" r="40" fill="#fff"/>';
         g += txt(bx + 64, y + 79, st[0], { anchor: "middle", fs: 46, w: 900, fill: "#b35c00" });
-        g += txt(bx + 126, y + 82, st[1], { fs: 52, w: 900, fill: "#3d2200" });
+        g += txt(bx + 126, y + 80, st[1], { fs: 44, w: 900, fill: "#3d2200" });
       } else {
         g += '<rect x="' + bx + '" y="' + y + '" width="' + bw + '" height="128" rx="16" fill="#f4f7f5" stroke="#1e3d2f" stroke-width="3"/>';
         g += '<circle cx="' + (bx + 64) + '" cy="' + (y + 64) + '" r="40" fill="#1e3d2f"/>';
@@ -522,7 +525,9 @@
     var s = STEPS[state.step - 1];
     var sub = state.step === 1 ? ORDERS[state.order].note : "Tekening: voorbeeld 4000 × 3000 mm";
     $("drawPane").classList.toggle("step1", state.step === 1);
-    $("drawPane").innerHTML = '<div class="draw-title"><h2>' + esc(s.title) + '</h2><span class="sub">' + esc(sub) + '</span></div><div class="draw-body">' + drawingFor(state.step) + "</div>";
+    $("drawPane").innerHTML = '<div class="draw-title"><h2>' + esc(s.title) + '</h2><span class="sub">' + esc(sub) + '</span></div><div class="draw-body">' + drawingFor(state.step) + "</div>" +
+      (state.step === 7 ? photoCardHtml() : "");
+    if (state.step === 7) renderPhotos();
   }
 
   function renderBottom() {
@@ -625,11 +630,92 @@
     render();
   });
   $("btnReset").addEventListener("click", function () {
-    if (!confirm("Alle vinkjes en afgeronde stappen wissen?")) return;
-    state = { step: 1, done: {}, checks: {}, zaag: {}, order: state.order, tv: state.tv };
+    if (!confirm("Alle vinkjes, afgeronde stappen, paklijst en opleverfoto's wissen?")) return;
+    photoClear().then(function () { renderPhotos(); });
+    state = { step: 1, done: {}, checks: {}, zaag: {}, pak: {}, niels: null, order: state.order, tv: state.tv };
     save();
     render();
   });
+
+
+  $("btnNiels").addEventListener("click", openNiels);
+  $("btnNielsClose").addEventListener("click", closeNiels);
+  $("nielsModal").addEventListener("click", function (e) {
+    if (e.target === $("nielsModal")) { closeNiels(); return; }
+    var gids = e.target.closest("[data-open-gids]");
+    if (gids) {
+      var gid = gids.getAttribute("data-open-gids");
+      if (gid === "vbBesteld") state.order = "5000x3500";
+      if (gid === "vbOpgeleverd") state.order = "4000x3000";
+      state.step = 1;
+      save();
+      closeNiels();
+      render();
+      return;
+    }
+    var st = e.target.closest("[data-niels-field]");
+    if (st) {
+      var ns = nielsState();
+      var id = st.getAttribute("data-niels-id");
+      var field = st.getAttribute("data-niels-field");
+      ns.orders[id][field] = !ns.orders[id][field];
+      ns.sel = id;
+      save();
+      openNiels();
+      return;
+    }
+    var row = e.target.closest("[data-niels-sel]");
+    if (row && !e.target.closest("input")) {
+      nielsState().sel = row.getAttribute("data-niels-sel");
+      save();
+      openNiels();
+    }
+  });
+  $("nielsModal").addEventListener("change", function (e) {
+    var inp = e.target.closest("[data-niels-date]");
+    if (!inp) return;
+    var ns = nielsState();
+    var id = inp.getAttribute("data-niels-date");
+    ns.orders[id].datum = inp.value || "";
+    ns.sel = id;
+    save();
+    openNiels();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("nielsModal").hidden) closeNiels();
+  });
+
+  $("btnPak").addEventListener("click", openPak);
+  $("btnPakClose").addEventListener("click", closePak);
+  $("pakModal").addEventListener("click", function (e) {
+    if (e.target === $("pakModal")) closePak();
+    var b = e.target.closest("[data-pak]");
+    if (!b) return;
+    var id = pakKey(b.getAttribute("data-pak"));
+    if (state.pak[id]) delete state.pak[id];
+    else state.pak[id] = true;
+    save();
+    renderPak();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("pakModal").hidden) closePak();
+  });
+  $("drawPane").addEventListener("change", function (e) {
+    if (e.target.id !== "photoInput") return;
+    var files = Array.prototype.slice.call(e.target.files || []);
+    var chain = Promise.resolve();
+    files.forEach(function (f) {
+      if (f && /^image\//.test(f.type)) chain = chain.then(function () { return photoAdd(f); });
+    });
+    chain.then(function () { renderPhotos(); });
+    e.target.value = "";
+  });
+  $("drawPane").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-photo]");
+    if (!b) return;
+    photoDelete(Number(b.getAttribute("data-photo"))).then(function () { renderPhotos(); });
+  });
+
   $("btnPrint").addEventListener("click", function () {
     buildPrint();
     window.print();
@@ -669,6 +755,8 @@
       "<p><strong>" + esc(o.note) + "</strong></p><h2>Overzicht materialen</h2>" + overviewHtml() +
       "<h2>Productievolgorde</h2><ol>" + STEPS.map(function (s) { return "<li>" + esc(s.title) + "</li>"; }).join("") + "</ol>" +
       "</section>";
+    // paklijst bus
+    h += '<section class="sheet">' + head("Paklijst bus · vóór vertrek", 1) + "<h1>Paklijst bus</h1><p>" + esc(o.note) + " · " + pakCounts().on + " / " + pakCounts().total + " ingeladen</p><div class='pak-print'>" + pakListHtml(true) + "</div></section>";
     // zaaglijst
     h += '<section class="sheet">' + head("Stap 1 · Zaaglijst", 1) + "<h1>Zaaglijst</h1><p>" + esc(o.note) + " · maten in mm</p>" +
       zaagHtml().replace(/<span class="tick">✓?<\/span>/g, "☐") + "</section>";
@@ -687,6 +775,320 @@
       return '<section class="sheet' + (land || "") + '">' + repeatHead(inner) + "</section>";
     });
     $("printBook").innerHTML = h;
+  }
+
+
+  /* ---------------- paklijst voor de bus ---------------- */
+  function sumAantal(pred) {
+    return rows().filter(pred).reduce(function (a, r) { return a + (Number(r[5]) || 0); }, 0);
+  }
+  function pakGroups() {
+    var piles = rows().filter(function (r) { return r[0] === "Fundering" && /Schroef/i.test(r[1]); });
+    var pileItems = piles.map(function (r, i) {
+      var len = Math.round(Number(r[4]) || 0);
+      var n = Number(r[5]) || 0;
+      return { id: "paal-" + i, qty: n + "×", label: "Schroefpaal " + len + " mm, flens Ø145, M24" };
+    });
+    pileItems.push({ id: "bouten", qty: "", label: "Bevestigingsbouten en moeren M24" });
+    pileItems.push({ id: "stel", qty: "", label: "Stelplaten / verlengstukken" });
+    pileItems.push({ id: "sleutel", qty: "", label: "Indraaisleutel / slagmoersleutel" });
+
+    function beamItems() {
+      return rows().filter(function (r) { return r[0] === "Fundering" && !/Schroef/i.test(r[1]); }).map(function (r, i) {
+        var n = Number(r[5]) || 0;
+        var len = Math.round(Number(r[4]) || 0);
+        return { id: "balk-" + i, qty: n + "×", label: r[1] + " · " + len + " mm" };
+      });
+    }
+    function groupCount(name, label, id) {
+      var n = sumAantal(function (r) { return r[0] === name; });
+      return { id: id, qty: n ? n + "×" : "", label: label };
+    }
+    var glas = sumAantal(function (r) { return /Schuifpui Glas/i.test(r[1]); });
+    var boven = sumAantal(function (r) { return /Bovengeleider/i.test(r[1]); });
+    var onder = sumAantal(function (r) { return /Looprail/i.test(r[1]); });
+    var zij = sumAantal(function (r) { return /Zijgeleider/i.test(r[1]); });
+    var borstel = sumAantal(function (r) { return /borstel/i.test(r[1]); });
+    var eind = sumAantal(function (r) { return /Eindkapje/i.test(r[1]); });
+    var meen = sumAantal(function (r) { return /Meenemer/i.test(r[1]); });
+    var trim = sumAantal(function (r) { return /Daktrim/i.test(r[1]); });
+    var boei = sumAantal(function (r) { return /Boei-zetwerk/i.test(r[1]); });
+    var uitloop = sumAantal(function (r) { return /onderuitloop/i.test(r[1]); });
+
+    return [
+      { title: "Schroefpalen + toebehoren", prominent: true, items: pileItems },
+      { title: "Aluminium funderingsbalken 60×110×5 mm", items: beamItems() },
+      { title: "Wandpakket & gevelbekleding", items: [
+        groupCount("HSB-Wanden", "HSB-wandpakket", "hsb"),
+        groupCount("Kolommen", "Kolommen", "kolom"),
+        groupCount("Bekleding", "Gevelbekleding", "bekleding"),
+        groupCount("Plaatwerk", "Plaatwerk", "plaat")
+      ] },
+      { title: "Deponti Fiano schuifpui", items: [
+        { id: "glas", qty: glas ? glas + "×" : "", label: "Glaspanelen 10 mm gehard glas" },
+        { id: "boven", qty: boven ? boven + "×" : "", label: "Bovengeleider 60 mm" },
+        { id: "onder", qty: onder ? onder + "×" : "", label: "Onderrail 25 mm" },
+        { id: "zij", qty: zij ? zij + "×" : "", label: "Zij-U-profielen" },
+        { id: "borstel", qty: borstel ? borstel + "×" : "", label: "Borstels" },
+        { id: "eind", qty: eind ? eind + "×" : "", label: "Eindkapjes" },
+        { id: "meen", qty: meen ? meen + "×" : "", label: "Meenemers" }
+      ] },
+      { title: "Dak / EPDM / zetwerk", items: [
+        groupCount("Dakpakket", "Dakpakket: OSB, PIR, EPDM en plafondplaat", "dakpakket"),
+        groupCount("Dakconstructie", "Dakconstructie (balken en latten)", "dakcon"),
+        { id: "trim", qty: trim ? trim + "×" : "", label: "Daktrim 140 mm" },
+        { id: "boeizet", qty: boei ? boei + "×" : "", label: "90°-boei-zetwerk" },
+        groupCount("Boei", "Boeidelen", "boei"),
+        { id: "hwa", qty: uitloop ? uitloop + "×" : "", label: "HWA Ø80 onderuitloop" }
+      ] },
+      { title: "Elektra", items: [
+        { id: "set16", qty: "1×", label: "Elektramat 16A-set" },
+        { id: "spots", qty: "", label: "EMhub 401336945 spots" },
+        { id: "ymvk", qty: "", label: "YMvK-kabels 3×2,5 mm² en 3×1,5 mm²" },
+        { id: "ak1", qty: "1×", label: "Attema AK1 IP65 verdeeldoos" },
+        { id: "niko", qty: "", label: "Niko Hydro IP55 dubbele WCD + schakelaar" }
+      ] }
+    ];
+  }
+  function pakKey(id) { return state.order + ":" + id; }
+  function pakCounts() {
+    var total = 0, on = 0;
+    pakGroups().forEach(function (g) {
+      g.items.forEach(function (it) {
+        total++;
+        if (state.pak[pakKey(it.id)]) on++;
+      });
+    });
+    return { on: on, total: total };
+  }
+  function pakListHtml(forPrint) {
+    var picked = state.pak || {};
+    var h = "";
+    pakGroups().forEach(function (g) {
+      h += '<section class="pak-group' + (g.prominent ? " prominent" : "") + '"><h3>' + esc(g.title) + "</h3><ul>";
+      g.items.forEach(function (it) {
+        var on = !!picked[pakKey(it.id)];
+        if (forPrint) {
+          h += '<li class="pak-row' + (on ? " on" : "") + '"><span class="tick">' + (on ? "☑" : "☐") + '</span><span class="qty">' + esc(it.qty) + '</span><span>' + esc(it.label) + '</span></li>';
+        } else {
+          h += '<li><button type="button" class="pak-row' + (on ? " on" : "") + '" data-pak="' + esc(it.id) + '"><span class="box">' + (on ? "✓" : "") + '</span><span class="qty">' + esc(it.qty) + "</span><span>" + esc(it.label) + "</span></button></li>";
+        }
+      });
+      h += "</ul></section>";
+    });
+    return h;
+  }
+  function renderPak() {
+    var c = pakCounts();
+    $("pakCount").textContent = c.on + " / " + c.total + " ingeladen";
+    $("pakBody").innerHTML = pakListHtml(false);
+    $("pakOrder").textContent = ORDERS[state.order].note;
+  }
+  function openPak() {
+    renderPak();
+    $("pakModal").hidden = false;
+    $("btnPak").setAttribute("aria-expanded", "true");
+  }
+  function closePak() {
+    $("pakModal").hidden = true;
+    $("btnPak").setAttribute("aria-expanded", "false");
+  }
+
+  /* ---------------- opleverfoto's (IndexedDB, blijft op dit apparaat) ---------------- */
+  var photoUrls = [];
+  function photoCardHtml() {
+    return '<div class="photo-card" id="photoCard">' +
+      '<div class="photo-head">' +
+      '<strong>Optioneel: opleverfoto\'s maken (dossier Niels)</strong>' +
+      '<span class="photo-count" id="photoCount">0 foto\'s</span></div>' +
+      '<div class="photo-actions">' +
+      '<label class="photo-btn">Foto maken of kiezen<input id="photoInput" type="file" accept="image/*" capture="environment" multiple></label>' +
+      '</div><div class="photo-thumbs" id="photoThumbs"></div></div>';
+  }
+  function openPhotoDb() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open("tt-werkplaats-fotos", 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore("fotos", { keyPath: "id", autoIncrement: true }); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function photoAll() {
+    return openPhotoDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("fotos", "readonly");
+        var req = tx.objectStore("fotos").getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+  function photoAdd(file) {
+    return openPhotoDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("fotos", "readwrite");
+        tx.objectStore("fotos").add({ blob: file, name: file.name || "foto", at: Date.now() });
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function photoDelete(id) {
+    return openPhotoDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("fotos", "readwrite");
+        tx.objectStore("fotos").delete(id);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function photoClear() {
+    return openPhotoDb().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction("fotos", "readwrite");
+        tx.objectStore("fotos").clear();
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { resolve(); };
+      });
+    }).catch(function () {});
+  }
+  function renderPhotos() {
+    var box = $("photoThumbs");
+    if (!box) return;
+    photoAll().then(function (items) {
+      photoUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+      photoUrls = [];
+      var count = $("photoCount");
+      if (count) count.textContent = items.length + (items.length === 1 ? " foto" : " foto's");
+      box.innerHTML = items.map(function (it) {
+        var url = URL.createObjectURL(it.blob);
+        photoUrls.push(url);
+        return '<figure class="thumb"><img src="' + url + '" alt="Opleverfoto"><button type="button" class="thumb-del" data-photo="' + it.id + '" aria-label="Foto verwijderen">×</button></figure>';
+      }).join("");
+    }).catch(function () {});
+  }
+
+
+  /* ---------------- Overzicht Niels ---------------- */
+  function defaultNiels() {
+    return {
+      sel: "actief",
+      orders: {
+        actief: { besteld: false, binnen: false, opgeleverd: false, datum: "" },
+        vbBesteld: { besteld: true, binnen: false, opgeleverd: false, datum: "" },
+        vbOpgeleverd: { besteld: true, binnen: true, opgeleverd: true, datum: "2026-11-12" }
+      }
+    };
+  }
+  function nielsState() {
+    if (!state.niels || !state.niels.orders) state.niels = defaultNiels();
+    var d = defaultNiels();
+    Object.keys(d.orders).forEach(function (k) {
+      if (!state.niels.orders[k]) state.niels.orders[k] = d.orders[k];
+    });
+    if (!state.niels.sel) state.niels.sel = "actief";
+    return state.niels;
+  }
+  function bouwstapLive() {
+    var c = doneCount();
+    if (c === 0) return "Nog niet gestart · 0 / 7";
+    if (c === 7) return "Alle 7 stappen afgerond";
+    var next = 1;
+    for (var i = 1; i <= 7; i++) if (!state.done[i]) { next = i; break; }
+    return c + " / 7 afgerond · nu stap " + next + " " + STEPS[next - 1].short;
+  }
+  function statusBtn(id, field, on, label) {
+    return '<button type="button" class="st-btn' + (on ? " on" : "") + '" data-niels-id="' + id + '" data-niels-field="' + field + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+      (on ? "✓ " : "") + label + "</button>";
+  }
+  function dateCell(id, datum) {
+    return '<label class="date-cell"><span class="date-empty">' + (datum ? "" : "Nog in te plannen") + '</span>' +
+      '<input type="date" data-niels-date="' + id + '" value="' + esc(datum || "") + '" aria-label="Planningsdatum"></label>';
+  }
+  function renderNiels(photoCount) {
+    var ns = nielsState();
+    var activeLabel = ORDERS[state.order].label;
+    var rows = [
+      { id: "actief", title: activeLabel, note: "Actieve opdracht", voorbeeld: false },
+      { id: "vbBesteld", title: "Voorbeeldopdracht A · 5000 × 3500 mm", note: "Voorbeelddata · besteld", voorbeeld: true },
+      { id: "vbOpgeleverd", title: "Voorbeeldopdracht B · 4000 × 3000 mm", note: "Voorbeelddata · opgeleverd", voorbeeld: true }
+    ];
+    var h = '<table class="niels-table"><thead><tr>' +
+      "<th>Opdracht</th><th>Planningsdatum</th><th>Besteld</th><th>Binnen</th><th>Bouwstap (live)</th><th>Opgeleverd</th>" +
+      "</tr></thead><tbody>";
+    rows.forEach(function (row) {
+      var o = ns.orders[row.id];
+      var sel = ns.sel === row.id ? " selected" : "";
+      var bouw = row.id === "actief"
+        ? esc(bouwstapLive()) + '<br><span class="muted">' + (photoCount || 0) + ((photoCount || 0) === 1 ? " opleverfoto" : " opleverfoto's") + "</span>"
+        : (row.id === "vbOpgeleverd" ? "Voorbeelddata · 7 / 7" : "Voorbeelddata · nog niet gestart");
+      h += '<tr class="niels-row' + sel + (row.voorbeeld ? " voorbeeld" : "") + '" data-niels-sel="' + row.id + '">' +
+        '<td><button type="button" class="order-pick" data-niels-sel="' + row.id + '"><strong>' + esc(row.title) + "</strong><span>" + esc(row.note) + '</span></button><button type="button" class="open-gids" data-open-gids="' + row.id + '">Open werkplaatsgids</button></td>' +
+        "<td>" + dateCell(row.id, o.datum) + "</td>" +
+        "<td>" + statusBtn(row.id, "besteld", o.besteld, "Besteld") + "</td>" +
+        "<td>" + statusBtn(row.id, "binnen", o.binnen, "Binnen") + "</td>" +
+        '<td class="bouw">' + bouw + "</td>" +
+        "<td>" + statusBtn(row.id, "opgeleverd", o.opgeleverd, "Opgeleverd") + "</td>" +
+        "</tr>";
+    });
+    h += "</tbody></table>";
+    $("nielsList").innerHTML = h;
+    renderNielsDetail(photoCount || 0);
+  }
+  function renderNielsDetail(photoCount) {
+    var ns = nielsState();
+    var id = ns.sel;
+    var details = {
+      actief: {
+        titel: ORDERS[state.order].label,
+        naam: "Voorbeeldklant Jansen",
+        tel: "06 0000 0001",
+        adres: "Voorbeeldstraat 1, 7500 AA Voorbeeldplaats",
+        opties: ["HWA-hoek linksachter", "Hoofdvoeding rechtsachter", "Extra dubbele WCD"],
+        fotos: photoCount
+      },
+      vbBesteld: {
+        titel: "Voorbeeldopdracht A",
+        naam: "Voorbeeldklant De Vries",
+        tel: "06 0000 0002",
+        adres: "Voorbeeldweg 8, 7600 BB Voorbeeldplaats",
+        opties: ["HWA-hoek rechtsachter", "Hoofdvoeding linksachter"],
+        fotos: 0
+      },
+      vbOpgeleverd: {
+        titel: "Voorbeeldopdracht B",
+        naam: "Voorbeeldklant Bakker",
+        tel: "06 0000 0003",
+        adres: "Voorbeeldlaan 12, 7700 CC Voorbeeldplaats",
+        opties: ["HWA-hoek linksachter", "Extra dubbele WCD"],
+        fotos: 0
+      }
+    };
+    var d = details[id] || details.actief;
+    var html = '<div class="detail-visual"><div class="detail-tag">Voorbeelddata</div>' +
+      "<h3>" + esc(d.titel) + "</h3>" +
+      '<img class="detail-render" src="render-overkapping.jpg" alt="Configurator-render van de overkapping">' +
+      '<button type="button" class="open-gids detail-gids" data-open-gids="' + id + '">Open werkplaatsgids</button></div>' +
+      '<div class="detail-klant"><h4>Klantgegevens</h4>' +
+      "<p><strong>Naam:</strong> " + esc(d.naam) + "<br><strong>Telefoon:</strong> " + esc(d.tel) + "<br><strong>Adres:</strong> " + esc(d.adres) + "</p>" +
+      "<h4>Extra opties (follow-up Niels)</h4><ul>" + d.opties.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" +
+      '<div class="detail-open"><h4>Open punten voor Niels</h4><ul class="open-list">' +
+      "<li>Plug-and-play elektra (insteken) vs. standaard Elektramat YMvK-bekabeling</li>" +
+      "<li>Definitieve plafondspot (nu standaard Elektramat EMhub 4W IP44 art. 401336945)</li>" +
+      "</ul>" +
+      (id === "actief" ? '<p class="muted">Opleverfoto\'s: ' + photoCount + "</p>" : "") +
+      "</div>";
+    $("nielsDetail").innerHTML = html;
+  }
+  function openNiels() {
+    photoAll().then(function (items) { renderNiels(items.length); }).catch(function () { renderNiels(0); });
+    $("nielsModal").hidden = false;
+    $("btnNiels").setAttribute("aria-expanded", "true");
+  }
+  function closeNiels() {
+    $("nielsModal").hidden = true;
+    $("btnNiels").setAttribute("aria-expanded", "false");
   }
 
   render();

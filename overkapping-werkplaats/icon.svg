@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Werkplaatsgids Tuinoverkapping Twente">
+  <rect width="512" height="512" rx="96" fill="#1e3d2f"/>
+  <path d="M78 214 L256 92 L434 214 Z" fill="#d7b07a"/>
+  <rect x="108" y="214" width="296" height="28" rx="6" fill="#f4efe4"/>
+  <rect x="132" y="242" width="28" height="176" rx="6" fill="#f4efe4"/>
+  <rect x="352" y="242" width="28" height="176" rx="6" fill="#f4efe4"/>
+  <rect x="176" y="268" width="160" height="118" rx="8" fill="#cfe6f2" stroke="#f4efe4" stroke-width="10"/>
+  <rect x="96" y="418" width="320" height="22" rx="6" fill="#c9a46a"/>
+</svg>

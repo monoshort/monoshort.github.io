@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Werkplaats- &amp; Montagegids · Tuinoverkapping Twente</title>
-<link rel="stylesheet" href="style.css?v=werkplaats20261226a">
+<meta name="theme-color" content="#1e3d2f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Werkplaatsgids">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=werkplaats20261226b">
 </head>
 <body>
 <div class="app" id="app">
@@ -30,6 +38,8 @@
     </div>
     <div class="tools">
       <button type="button" class="tool" id="btnTv" aria-pressed="false">TV-modus</button>
+      <button type="button" class="tool" id="btnNiels" aria-expanded="false" aria-controls="nielsModal">Overzicht Niels</button>
+      <button type="button" class="tool" id="btnPak" aria-expanded="false" aria-controls="pakModal">Paklijst bus</button>
       <button type="button" class="tool" id="btnPrint">Print A4-boekje</button>
       <button type="button" class="tool" id="btnReset">Reset</button>
     </div>
@@ -49,9 +59,48 @@
   </footer>
 </div>
 
+
+<div class="pak-modal" id="pakModal" hidden>
+  <div class="pak-dialog" role="dialog" aria-modal="true" aria-labelledby="pakTitle">
+    <header class="pak-head">
+      <div>
+        <h2 id="pakTitle">Paklijst bus · vóór vertrek</h2>
+        <p id="pakOrder">Voorbeeldopdracht 4000 × 3000 mm</p>
+      </div>
+      <div class="pak-count" id="pakCount">0 / 0 ingeladen</div>
+      <button type="button" class="tool pak-close" id="btnPakClose">Sluiten</button>
+    </header>
+    <div class="pak-body" id="pakBody"></div>
+  </div>
+</div>
+
+
+<div class="pak-modal niels-modal" id="nielsModal" hidden>
+  <div class="pak-dialog niels-dialog" role="dialog" aria-modal="true" aria-labelledby="nielsTitle">
+    <header class="pak-head">
+      <div>
+        <h2 id="nielsTitle">Overzicht Niels · kantoor</h2>
+        <p>Voortgang per opdracht</p>
+      </div>
+      <button type="button" class="tool pak-close" id="btnNielsClose">Sluiten</button>
+    </header>
+    <div class="niels-body">
+      <div class="niels-list" id="nielsList"></div>
+      <aside class="niels-detail" id="nielsDetail"></aside>
+    </div>
+  </div>
+</div>
+
 <div class="print-book" id="printBook" aria-hidden="true"></div>
 
-<script src="data.js?v=werkplaats20261226a"></script>
-<script src="app.js?v=werkplaats20261226a"></script>
+<script src="data.js?v=werkplaats20261226b"></script>
+<script src="app.js?v=werkplaats20261226b"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+</script>
 </body>
 </html>
