@@ -8,11 +8,7 @@ var CORE = [
   "./app.js?v=werkplaats20261226b",
   "./data.js?v=werkplaats20261226b",
   "./manifest.webmanifest",
-  "./icon.svg",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-touch-icon.png",
-  "./render-overkapping.jpg"
+  "./icon.svg"
 ];
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
