@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Werkplaats- &amp; Montagegids · Tuinoverkapping Twente</title>
+<link rel="stylesheet" href="style.css?v=werkplaats20261226a">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <strong>Tuinoverkapping Twente</strong>
+        <span>Werkplaats- &amp; Montagegids</span>
+      </div>
+    </div>
+    <div class="order">
+      <label for="orderSel">Voorbeeldopdracht</label>
+      <select id="orderSel">
+        <option value="4000x3000">4000 × 3000 mm</option>
+        <option value="5000x3500">5000 × 3500 mm</option>
+      </select>
+    </div>
+    <div class="progress-wrap" aria-live="polite">
+      <div class="progress-text" id="progressText">0 / 7 stappen afgerond</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div class="tools">
+      <button type="button" class="tool" id="btnTv" aria-pressed="false">TV-modus</button>
+      <button type="button" class="tool" id="btnPrint">Print A4-boekje</button>
+      <button type="button" class="tool" id="btnReset">Reset</button>
+    </div>
+  </header>
+
+  <nav class="timeline" id="timeline" aria-label="Productiestappen"></nav>
+
+  <main class="stage" id="stage">
+    <section class="draw" id="drawPane" aria-live="polite"></section>
+    <aside class="side" id="sidePane"></aside>
+  </main>
+
+  <footer class="bottombar">
+    <button type="button" class="nav-btn" id="btnPrev">‹ Vorige</button>
+    <button type="button" class="done-btn" id="btnDone">Stap afronden ✓</button>
+    <button type="button" class="nav-btn" id="btnNext">Volgende ›</button>
+  </footer>
+</div>
+
+<div class="print-book" id="printBook" aria-hidden="true"></div>
+
+<script src="data.js?v=werkplaats20261226a"></script>
+<script src="app.js?v=werkplaats20261226a"></script>
+</body>
+</html>
