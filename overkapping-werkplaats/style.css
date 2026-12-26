@@ -614,3 +614,7 @@ body.tv .check { min-height: 48px; }
   .niels-list { min-height: auto; height: auto; overflow: visible; }
   .niels-body { grid-auto-rows: max-content; }
 }
+@media (min-width: 821px) and (max-width: 1180px) {
+  .order select { min-width: 188px; max-width: 210px; }
+  .tools .tool { padding: 5px 6px; font-size: .8em; }
+}
