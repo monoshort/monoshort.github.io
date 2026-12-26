@@ -3,7 +3,7 @@
   "use strict";
 
   var STORE = "tt-werkplaats-gids-v1";
-  var BASE_URL = "https://monoshort.github.io/overkapping-werkplaats/?v=werkplaats20261226b";
+  var BASE_URL = "https://monoshort.github.io/overkapping-werkplaats/?v=werkplaats20261226c";
 
   /* Video-instructie per stap: vul hier later de echte videolink in.
      Leeg = de QR-code opent deze stap in de werkplaatsgids. */
@@ -430,26 +430,26 @@
       h += "<tr><td>" + esc(GROEP_LABEL[g] || g) + "</td><td class=\"num\">" + by[g].lines + "</td><td class=\"num\">" + by[g].stuks + "</td></tr>";
     });
     h += '<tr class="grp"><td>Elektra</td><td class="num">—</td><td class="num">—</td></tr>';
-    h += '<tr><td colspan="3">Eén 16A-groep · plafondspots 230V · dubbele WCD · schakelaar (zie stap 7)</td></tr>';
     h += "</tbody></table>";
-    return h;
+    return '<div class="overview-split">' + h + h + '</div><div class="overview-one">' + h + '</div><div class="overview-note">Elektra: één 16A-groep · plafondspots 230V · dubbele WCD · schakelaar (zie stap 7)</div>';
   }
 
   function zaagHtml() {
     var rs = rows();
     var key = state.order;
     var picked = state.zaag[key] || {};
-    var h = '<table><thead><tr><th></th><th>Onderdeel</th><th class="num">D×B</th><th class="num">Lengte</th><th class="num">Aantal</th></tr></thead><tbody>';
+    var h = '<table><thead><tr><th></th><th>Onderdeel</th><th>Vorm (op schaal)</th><th class="num">D×B</th><th class="num">Lengte</th><th class="num">Aantal</th></tr></thead><tbody>';
     var last = null;
     rs.forEach(function (r, i) {
       if (r[0] !== last) {
-        h += '<tr class="grp"><td colspan="5">' + esc(GROEP_LABEL[r[0]] || r[0]) + "</td></tr>";
+        h += '<tr class="grp"><td colspan="6">' + esc(GROEP_LABEL[r[0]] || r[0]) + "</td></tr>";
         last = r[0];
       }
       var on = !!picked[i];
       h += '<tr class="zaag-row' + (on ? " picked" : "") + '" data-zi="' + i + '">' +
         '<td><span class="tick">' + (on ? "✓" : "") + "</span></td>" +
         "<td>" + esc(r[1]) + "</td>" +
+        "<td>" + vormSvg(r) + "</td>" +
         '<td class="num">' + nl(r[2]) + "×" + nl(r[3]) + "</td>" +
         '<td class="num">' + nl(r[4]) + "</td>" +
         '<td class="num">' + nl(r[5]) + "</td></tr>";
@@ -460,20 +460,163 @@
 
   function step1Draw() {
     var o = ORDERS[state.order];
-    return '<div class="tables">' +
-      '<div class="tbl-wrap"><div class="tbl-head"><span>Overzicht materialen</span><span>' + esc(o.label) + "</span></div><div class=\"tbl-scroll\">" + overviewHtml() + "</div></div>" +
-      '<div class="tbl-wrap"><div class="tbl-head"><span>Zaaglijst · tik om af te vinken</span><span>' + esc(o.note) + "</span></div><div class=\"tbl-scroll\" id=\"zaagScroll\">" + zaagHtml() + "</div></div>" +
+    return '<div class="tables step1-tables">' +
+      '<div class="step1-revit">' + revitSections() + '</div>' +
+      '<div class="tbl-wrap overview-wrap"><div class="tbl-head"><span>Overzicht materialen</span><span>' + esc(o.label) + "</span></div><div class=\"tbl-scroll\">" + overviewHtml() + "</div></div>" +
+      '<div class="tbl-wrap zaag-wrap"><div class="tbl-head"><span>Zaaglijst · tik om af te vinken</span><span>' + esc(o.note) + "</span></div>" + zaagTabHtml() + "</div>" +
+            "</div>";
+  }
+
+  function revitSrc(key) {
+    var pack = (window.REVIT_DRAWINGS && window.REVIT_DRAWINGS[state.order]) || {};
+    return pack[key] || "";
+  }
+  function revitImg(key, alt) {
+    return '<figure class="revit-fig"><img src="' + revitSrc(key) + '" alt="' + esc(alt) + '"><figcaption>Direct uit Revit-export</figcaption></figure>';
+  }
+  function revitSections() {
+    return '<div class="revit-sections">' +
+      '<div class="revit-sec"><div class="revit-sec-title">Langsdoorsnede · breedte × hoogte</div>' + revitImg("doorsnedeLangs", "Langsdoorsnede uit Revit") + "</div>" +
+      '<div class="revit-sec"><div class="revit-sec-title">Dwarsdoorsnede · diepte × hoogte</div>' + revitImg("doorsnedeDwars", "Dwarsdoorsnede uit Revit") + "</div>" +
       "</div>";
+  }
+  function dakVolgorde() {
+    var subs = [
+      ["1", "Balklaag h.o.h. 610 mm klaar", false],
+      ["2", "Witte Okoumé-plafondplaat onderop", false],
+      ["3", "DAK OMDRAAIEN", true],
+      ["4", "OSB bovenop", false],
+      ["5", "PIR + EPDM + daktrim 140 + 90°-boei-zetwerk", false]
+    ];
+    return '<ol class="dak-seq">' + subs.map(function (st) {
+      return '<li class="' + (st[2] ? "turn" : "") + '"><span>' + st[0] + "</span>" + esc(st[1]) + "</li>";
+    }).join("") + "</ol>";
+  }
+
+  var zaagTab = 0;
+  function vormSvg(r) {
+    var d = Number(r[2]) || 0;
+    var b = Number(r[3]) || 0;
+    var L = Number(r[4]) || 0;
+    var sc = 28 / 380;
+    var cw = Math.max(1.5, b * sc);
+    var ch = Math.max(1.5, d * sc);
+    var hollow = /koker/i.test(r[1] || "");
+    var pad = 2;
+    var boxW = Math.ceil(cw + pad * 2);
+    var boxH = Math.max(22, Math.ceil(ch + pad * 2));
+    var y = (boxH - ch) / 2;
+    var inner = '<rect x="' + pad + '" y="' + y + '" width="' + cw + '" height="' + ch + '" fill="#ffffff" stroke="#111" stroke-width="1"/>';
+    if (hollow) {
+      var t = Math.max(0.8, 5 * sc);
+      if (cw > t * 2 + 1 && ch > t * 2 + 1) {
+        inner += '<rect x="' + (pad + t) + '" y="' + (y + t) + '" width="' + (cw - 2 * t) + '" height="' + (ch - 2 * t) + '" fill="#ffffff" stroke="#111" stroke-width="1"/>';
+      }
+    }
+    var lenSc = 64 / 4000;
+    var lw = Math.max(2, L * lenSc);
+    var lh = Math.max(2.5, Math.min(12, Math.max(d, 8) * sc));
+    var lenW = Math.ceil(lw + 4);
+    var lenH = 22;
+    var ly = (lenH - lh) / 2;
+    return '<span class="vorm">' +
+      '<svg class="vorm-dwars" width="' + boxW + '" height="' + boxH + '" viewBox="0 0 ' + boxW + " " + boxH + '" aria-hidden="true">' + inner + "</svg>" +
+      '<svg class="vorm-langs" width="' + lenW + '" height="' + lenH + '" viewBox="0 0 ' + lenW + " " + lenH + '" aria-hidden="true">' +
+      '<rect x="2" y="' + ly + '" width="' + lw + '" height="' + lh + '" fill="#ffffff" stroke="#111" stroke-width="1"/></svg>' +
+      "</span>";
+  }
+
+  function zaagTabs() {
+    var rs = rows();
+    var by = {};
+    rs.forEach(function (r, i) {
+      if (!by[r[0]]) by[r[0]] = [];
+      by[r[0]].push(i);
+    });
+    var tabs = [];
+    function add(label, idxs) {
+      if (!idxs || !idxs.length) return;
+      if (idxs.length <= 5) { tabs.push({ label: label, idx: idxs }); return; }
+      var parts = Math.ceil(idxs.length / 5);
+      var size = Math.ceil(idxs.length / parts);
+      for (var k = 0; k < parts; k++) {
+        tabs.push({ label: label + " " + (k + 1), idx: idxs.slice(k * size, (k + 1) * size) });
+      }
+    }
+    add("Bekleding", by["Bekleding"]);
+    add("Boei", by["Boei"]);
+    var dak = by["Dakconstructie"] || [];
+    var balk = [], rest = [];
+    dak.forEach(function (i) {
+      if (/balk|randbalk/i.test(rs[i][1])) balk.push(i); else rest.push(i);
+    });
+    if (balk.length && rest.length) {
+      add("Dak · balklaag", balk);
+      add("Dak · overig", rest);
+    } else add("Dakconstructie", dak);
+    add("Wanden", by["HSB-Wanden"]);
+    add("Fundering", by["Fundering"]);
+    add("Kolommen", by["Kolommen"]);
+    add("Schuifpuien", by["Schuifpuien"]);
+    var zet = [].concat(by["Dakpakket"] || [], by["Plaatwerk"] || [], by["Zetwerk"] || [], by["HWA"] || []);
+    add("Zetwerk & dak", zet);
+    return tabs;
+  }
+  function tabDone(tab) {
+    var picked = state.zaag[state.order] || {};
+    return tab.idx.length > 0 && tab.idx.every(function (i) { return !!picked[i]; });
+  }
+  function zaagTabHtml() {
+    var tabs = zaagTabs();
+    if (zaagTab >= tabs.length) zaagTab = 0;
+    if (zaagTab < 0) zaagTab = 0;
+    var tab = tabs[zaagTab];
+    var rs = rows();
+    var picked = state.zaag[state.order] || {};
+    var h = '<div class="zaag-tabs" role="tablist">';
+    tabs.forEach(function (t, i) {
+      h += '<button type="button" class="zaag-tab' + (i === zaagTab ? " current" : "") + (tabDone(t) ? " done" : "") + '" data-ztab="' + i + '" title="' + esc(t.label) + '">' +
+        (tabDone(t) ? "✓" : "") + (i + 1) + "</button>";
+    });
+    h += "</div>";
+    var two = false;
+    h += '<div class="zaag-table' + (two ? " two" : "") + '" id="zaagScroll">';
+    function table(idxs) {
+      var t = '<table><thead><tr><th></th><th>Onderdeel</th><th>Vorm (op schaal)</th><th class="num">D×B</th><th class="num">Lengte</th><th class="num">Aantal</th></tr></thead><tbody>';
+      idxs.forEach(function (i) {
+        var r = rs[i];
+        var on = !!picked[i];
+        t += '<tr class="zaag-row' + (on ? " picked" : "") + '" data-zi="' + i + '">' +
+          '<td><span class="tick">' + (on ? "✓" : "") + "</span></td>" +
+          "<td>" + esc(r[1]) + "</td>" +
+          "<td>" + vormSvg(r) + "</td>" +
+          '<td class="num">' + nl(r[2]) + "×" + nl(r[3]) + "</td>" +
+          '<td class="num">' + nl(r[4]) + "</td>" +
+          '<td class="num">' + nl(r[5]) + "</td></tr>";
+      });
+      return t + "</tbody></table>";
+    }
+    if (two) {
+      var mid = Math.ceil(tab.idx.length / 2);
+      h += table(tab.idx.slice(0, mid)) + table(tab.idx.slice(mid));
+    } else h += table(tab.idx);
+    h += "</div>";
+    h += '<div class="zaag-nav">' +
+      '<button type="button" class="zaag-prev" data-zmove="-1"' + (zaagTab === 0 ? " disabled" : "") + ">← Vorige</button>" +
+      "<span>" + esc(tab.label) + " · " + (zaagTab + 1) + " / " + tabs.length + "</span>" +
+      '<button type="button" class="zaag-next" data-zmove="1"' + (zaagTab === tabs.length - 1 ? " disabled" : "") + ">Volgende zaaggroep →</button>" +
+      "</div>";
+    return h;
   }
 
   function drawingFor(n) {
     if (n === 1) return step1Draw();
-    if (n === 2) return svgFundering();
-    if (n === 3) return svgWanden();
-    if (n === 4) return svgSchuifpui();
-    if (n === 5) return svgDak();
-    if (n === 6) return svgSamenbouwen();
-    return svgElektra();
+    if (n === 2) return revitImg("fundering", "Funderingsplan uit Revit");
+    if (n === 3) return revitImg("wanden", "HSB-wand uit Revit");
+    if (n === 4) return '<div class="revit-pair">' + revitImg("schuifpui", "Voorgevel schuifpui uit Revit") + revitImg("schuifpuiDetail", "Doorsnede schuifpui onderrail uit Revit") + "</div>";
+    if (n === 5) return '<div class="revit-dak">' + revitImg("dak", "Dakconstructie uit Revit") + dakVolgorde() + "</div>";
+    if (n === 6) return revitImg("samenbouwen", "Voorgevel samenbouwen uit Revit");
+    return revitImg("elektra", "Elektratekening uit Revit");
   }
 
   function qrCard(n) {
@@ -505,28 +648,59 @@
     $("timeline").innerHTML = h;
   }
 
+  function stepCutGroups(step) {
+    if (step === 2) return ["Fundering"];
+    if (step === 3) return ["HSB-Wanden", "Bekleding"];
+    if (step === 4) return ["Schuifpuien"];
+    if (step === 5) return ["Dakconstructie", "Dakpakket", "Boei"];
+    if (step === 6) return ["Kolommen", "Zetwerk", "HWA"];
+    return [];
+  }
+  function stepCutsHtml(step) {
+    if (step === 1) return '<div class="tbl-wrap overview-wrap side-overview"><div class="tbl-head"><span>Overzicht materialen</span></div><div class="tbl-scroll">' + overviewHtml() + "</div></div>";
+    if (step === 7) {
+      return '<div class="cut-list"><div class="cut-title">Elektra voor deze stap</div><ul>' +
+        "<li>Eén 16A-groep · geen terrasheater</li>" +
+        "<li>Attema AK1 IP65 verdeeldoos</li>" +
+        "<li>Niko Hydro IP55 dubbele WCD · YMvK 3×2,5 mm²</li>" +
+        "<li>Gewone schakelaar · geen dimmer</li>" +
+        "<li>EMhub klein rond wit 4W 2700K IP44 · Ø61 mm · zaagmaat Ø53 mm</li>" +
+        "<li>YMvK 3×1,5 mm² · spots doorgelust</li>" +
+        "</ul></div>" + photoCardHtml();
+    }
+    var groups = stepCutGroups(step);
+    var rs = rows().filter(function (r) { return groups.indexOf(r[0]) >= 0; });
+    var h = '<div class="cut-list"><div class="cut-title">Zaagmaten & aantallen · ' + esc(ORDERS[state.order].label) + "</div>";
+    function cutTable(list) {
+      var t = '<table><thead><tr><th>Onderdeel</th><th class="num">D×B</th><th class="num">Lengte</th><th class="num">Aantal</th></tr></thead><tbody>';
+      list.forEach(function (r) {
+        t += "<tr><td>" + esc(r[1]) + '</td><td class="num">' + nl(r[2]) + "×" + nl(r[3]) + '</td><td class="num">' + nl(r[4]) + '</td><td class="num">' + nl(r[5]) + "</td></tr>";
+      });
+      return t + "</tbody></table>";
+    }
+    if (false && rs.length > 8) {
+      var mid = Math.ceil(rs.length / 2);
+      h += '<div class="cut-cols">' + cutTable(rs.slice(0, mid)) + cutTable(rs.slice(mid)) + "</div></div>";
+    } else h += cutTable(rs) + "</div>";
+    if (step === 6) h += '<div class="badge-open">HWA-hoek: instelbaar per woning</div>';
+    return h;
+  }
   function renderSide() {
     var s = STEPS[state.step - 1];
-    var ck = state.checks[state.step] || {};
-    var h = '<div class="stepno">Stap ' + s.n + " van 7</div><h1>" + esc(s.title) + "</h1><ul class=\"checks\">";
-    s.checks.forEach(function (c, i) {
-      var on = !!ck[i];
-      h += '<li><button type="button" class="check' + (on ? " on" : "") + '" data-ci="' + i + '"><span class="box">' + (on ? "✓" : "") + "</span><span>" + esc(c) + "</span></button></li>";
-    });
-    h += "</ul>";
+    var h = '<div class="stepno">Stap ' + s.n + " van 7</div><h1>" + esc(s.title) + "</h1>";
+    h += stepCutsHtml(state.step);
     if (state.step === 7) h += '<div class="badge-open">Open punt Niels: evt. plug-and-play systeem</div>';
-    if (state.step === 6) h += '<div class="badge-open">HWA-hoek: instelbaar per woning</div>';
-    if (state.step === 1 && state.order === "5000x3500") h += '<div class="badge-open">Tekeningen stap 2–7 tonen voorbeeld 4000 × 3000 mm</div>';
     h += qrCard(state.step);
     $("sidePane").innerHTML = h;
   }
 
   function renderDraw() {
     var s = STEPS[state.step - 1];
-    var sub = state.step === 1 ? ORDERS[state.order].note : "Tekening: voorbeeld 4000 × 3000 mm";
+    var sub = state.step === 1 ? ORDERS[state.order].note : "Direct uit Revit-export · " + ORDERS[state.order].label;
     $("drawPane").classList.toggle("step1", state.step === 1);
+    var stage = document.querySelector(".stage"); if (stage) stage.classList.toggle("step1-stage", state.step === 1);
     $("drawPane").innerHTML = '<div class="draw-title"><h2>' + esc(s.title) + '</h2><span class="sub">' + esc(sub) + '</span></div><div class="draw-body">' + drawingFor(state.step) + "</div>" +
-      (state.step === 7 ? photoCardHtml() : "");
+      "";
     if (state.step === 7) renderPhotos();
   }
 
@@ -606,6 +780,10 @@
     renderSide();
   });
   $("drawPane").addEventListener("click", function (e) {
+    var tb = e.target.closest("[data-ztab]");
+    if (tb) { zaagTab = parseInt(tb.getAttribute("data-ztab"), 10) || 0; renderDraw(); return; }
+    var mv = e.target.closest("[data-zmove]");
+    if (mv) { zaagTab += parseInt(mv.getAttribute("data-zmove"), 10) || 0; renderDraw(); return; }
     var tr = e.target.closest("[data-zi]");
     if (!tr) return;
     var i = tr.getAttribute("data-zi");
@@ -700,7 +878,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !$("pakModal").hidden) closePak();
   });
-  $("drawPane").addEventListener("change", function (e) {
+  document.addEventListener("change", function (e) {
     if (e.target.id !== "photoInput") return;
     var files = Array.prototype.slice.call(e.target.files || []);
     var chain = Promise.resolve();
@@ -710,7 +888,7 @@
     chain.then(function () { renderPhotos(); });
     e.target.value = "";
   });
-  $("drawPane").addEventListener("click", function (e) {
+  document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-photo]");
     if (!b) return;
     photoDelete(Number(b.getAttribute("data-photo"))).then(function () { renderPhotos(); });
@@ -757,6 +935,7 @@
       "</section>";
     // paklijst bus
     h += '<section class="sheet">' + head("Paklijst bus · vóór vertrek", 1) + "<h1>Paklijst bus</h1><p>" + esc(o.note) + " · " + pakCounts().on + " / " + pakCounts().total + " ingeladen</p><div class='pak-print'>" + pakListHtml(true) + "</div></section>";
+    h += '<section class="sheet land">' + head("Stap 1 · Doorsneden", 1) + "<h1>Langs- en dwarsdoorsnede</h1><p>" + esc(o.note) + " · Direct uit Revit-export</p>" + revitSections() + "</section>";
     // zaaglijst
     h += '<section class="sheet">' + head("Stap 1 · Zaaglijst", 1) + "<h1>Zaaglijst</h1><p>" + esc(o.note) + " · maten in mm</p>" +
       zaagHtml().replace(/<span class="tick">✓?<\/span>/g, "☐") + "</section>";
@@ -766,7 +945,7 @@
       h += '<section class="sheet' + (land ? " land" : "") + '">' + head("Stap " + s.n + " van 7", s.n) +
         "<h1>" + esc(s.title) + "</h1>" +
         '<div class="p-fig">' + drawingFor(s.n) + "</div>" +
-        printChecks(s);
+        stepCutsHtml(s.n);
       if (s.n === 7) h += '<p class="callout">Open punt Niels: evt. plug-and-play systeem</p>';
       if (s.n === 5) h += '<p class="callout">Stap 3: DAK OMDRAAIEN</p>';
       h += "</section>";
