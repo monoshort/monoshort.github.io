@@ -1,21 +1,21 @@
 /* Werkplaatsgids offline-cache · Tuinoverkapping Twente · rev8c · gegenereerd door sync-from-revit.py */
-var CACHE = "werkplaats-werkplaats20261227a-rev8c-text1";
+var CACHE = "werkplaats-werkplaats20261227b-rev8c-text1";
 var CORE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.svg",
-  "./style.css?v=werkplaats20261227a",
-  "./data.js?v=werkplaats20261227a",
-  "./revit-drawings.js?v=werkplaats20261227a",
-  "./revit-drawings-1.js?v=werkplaats20261227a",
-  "./revit-drawings-2.js?v=werkplaats20261227a",
-  "./app.js?v=werkplaats20261227a",
-  "./pdf-werkboekje-1.js?v=werkplaats20261227a",
-  "./pdf-werkboekje-2.js?v=werkplaats20261227a",
-  "./pdf-werkboekje-3.js?v=werkplaats20261227a",
-  "./pdf-elektra.js?v=werkplaats20261227a",
-  "./pdf-zaaglijst.js?v=werkplaats20261227a",
+  "./style.css?v=werkplaats20261227b",
+  "./data.js?v=werkplaats20261227b",
+  "./revit-drawings.js?v=werkplaats20261227b",
+  "./revit-drawings-1.js?v=werkplaats20261227b",
+  "./revit-drawings-2.js?v=werkplaats20261227b",
+  "./app.js?v=werkplaats20261227b",
+  "./pdf-werkboekje-1.js?v=werkplaats20261227b",
+  "./pdf-werkboekje-2.js?v=werkplaats20261227b",
+  "./pdf-werkboekje-3.js?v=werkplaats20261227b",
+  "./pdf-elektra.js?v=werkplaats20261227b",
+  "./pdf-zaaglijst.js?v=werkplaats20261227b",
   "./zaaglijsten.json",
   "./qrs.json"
 ];
