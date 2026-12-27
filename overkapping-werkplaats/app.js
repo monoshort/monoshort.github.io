@@ -34,7 +34,8 @@
   var state = load();
 
   function load() {
-    var s = { step: 1, done: {}, checks: {}, zaag: {}, pak: {}, niels: null, order: "4000x3000", tv: false };
+    var s = { step: 1, done: {}, checks: {}, zaag: {}, pak: {}, niels: null, order: "4000x3000", tv: false,
+            mode: "werkplaats", theme: "licht", stukken: {}, verplicht: {}, blad: {}, sel: null, zt: 0, zpag: 0, oplev: {}, oplTab: "planning" };
     try {
       var raw = localStorage.getItem(STORE);
       if (raw) {
@@ -48,8 +49,27 @@
           s.niels = p.niels || null;
           s.order = ORDERS[p.order] ? p.order : "4000x3000";
           s.tv = !!p.tv;
+          if (p.mode === "zaagtafel" || p.mode === "tv" || p.mode === "werkplaats" || p.mode === "oplevering") s.mode = p.mode;
+          s.oplev = p.oplev || {};
+          s.oplTab = p.oplTab === "protocol" ? "protocol" : "planning";
+          if (p.theme === "donker" || p.theme === "contrast" || p.theme === "licht") s.theme = p.theme;
+          s.stukken = p.stukken || {};
+          s.verplicht = p.verplicht || {};
+          s.blad = p.blad || {};
+          s.zt = parseInt(p.zt, 10) || 0;
         }
       }
+    } catch (e) {}
+    try {
+      var q = new URLSearchParams(location.search || "");
+      var qo = (q.get("order") || "").trim().toUpperCase();
+      if (qo) {
+        if (qo === "TT-5000X3500" || qo === "5000X3500") s.order = "5000x3500";
+        else s.order = "4000x3000";
+        s.orderGevraagd = qo;
+      }
+      var qm = (q.get("modus") || "").toLowerCase();
+      if (qm === "zaagtafel" || qm === "tv" || qm === "werkplaats" || qm === "oplevering") s.mode = qm;
     } catch (e) {}
     var h = /^#stap-([1-7])$/.exec(location.hash || "");
     if (h) s.step = parseInt(h[1], 10);
@@ -66,7 +86,7 @@
   }
   function nl(v) {
     if (typeof v === "number") {
-      var s = (Math.round(v * 10) / 10).toString();
+      var s = (Math.round(v * 100) / 100).toString();
       return s.replace(".", ",");
     }
     return String(v);
@@ -429,7 +449,11 @@
       if (!by[g]) return;
       h += "<tr><td>" + esc(GROEP_LABEL[g] || g) + "</td><td class=\"num\">" + by[g].lines + "</td><td class=\"num\">" + by[g].stuks + "</td></tr>";
     });
-    h += '<tr class="grp"><td>Elektra</td><td class="num">—</td><td class="num">—</td></tr>';
+    Object.keys(by).forEach(function (g) {
+      if (GROEP_ORDER.indexOf(g) >= 0) return;
+      h += "<tr><td>" + esc(g.replace(/\s*\(.*\)/, "")) + "</td><td class=\"num\">" + by[g].lines + "</td><td class=\"num\">" + by[g].stuks + "</td></tr>";
+    });
+    if (!Object.keys(by).some(function (g) { return /^Elektra/.test(g); })) h += '<tr class="grp"><td>Elektra</td><td class="num">—</td><td class="num">—</td></tr>';
     h += "</tbody></table>";
     return '<div class="overview-split">' + h + h + '</div><div class="overview-one">' + h + '</div><div class="overview-note">Elektra: één 16A-groep · plafondspots 230V · dubbele WCD · schakelaar (zie stap 7)</div>';
   }
@@ -689,7 +713,7 @@
       });
       return t + "</tbody></table>";
     }
-    if (false && rs.length > 12) {
+    if (rs.length > 10 && window.innerWidth > 1180) {
       var mid = Math.ceil(rs.length / 2);
       h += '<div class="cut-cols">' + cutTable(rs.slice(0, mid)) + cutTable(rs.slice(mid)) + "</div></div>";
     } else h += cutTable(rs) + "</div>";
@@ -797,6 +821,7 @@
     if (tb) { zaagTab = parseInt(tb.getAttribute("data-ztab"), 10) || 0; renderDraw(); return; }
     var mv = e.target.closest("[data-zmove]");
     if (mv) { zaagTab += parseInt(mv.getAttribute("data-zmove"), 10) || 0; renderDraw(); return; }
+    if (e.target.closest("[data-pid]") || e.target.closest("[data-zone]") || e.target.closest("[data-blad]") || e.target.closest("[data-zpag]")) return;
     var tr = e.target.closest("[data-zi]");
     if (!tr) return;
     var i = tr.getAttribute("data-zi");
@@ -823,7 +848,7 @@
   $("btnReset").addEventListener("click", function () {
     if (!confirm("Alle vinkjes, afgeronde stappen, paklijst en opleverfoto's wissen?")) return;
     photoClear().then(function () { renderPhotos(); });
-    state = { step: 1, done: {}, checks: {}, zaag: {}, pak: {}, niels: null, order: state.order, tv: state.tv };
+    state = { step: 1, done: {}, checks: {}, zaag: {}, pak: {}, niels: null, order: state.order, tv: false, mode: state.mode, theme: state.theme, stukken: {}, verplicht: {}, blad: {}, sel: null, zt: 0, zpag: 0, oplev: state.oplev || {}, oplTab: state.oplTab, oplev: {} };
     save();
     render();
   });
@@ -1284,6 +1309,1024 @@
     $("nielsModal").hidden = true;
     $("btnNiels").setAttribute("aria-expanded", "false");
   }
+
+
+  /* ================= B1–B6 · rev8c uitbreiding ================= */
+  var META = window.ORDER_META || { revisie: "rev8c", datum: "27-12-2026", orders: {}, bladen: [], pdf: {} };
+  var ORDER_CODE = { "4000x3000": "TT-2026-4X3-REV8C", "5000x3500": "TT-5000x3500" };
+  var STEP_BLAD = { 1: "W-02", 2: "W-03", 3: "W-08", 4: "W-09", 5: "W-04", 6: "W-10", 7: "E-01" };
+
+  function isRev8c() { return state.order === "4000x3000"; }
+  function orderCode() { return ORDER_CODE[state.order] || state.order; }
+  function revTekst() {
+    if (isRev8c()) return (META.revisie || "rev8c") + " · " + (META.datum || "27-12-2026");
+    return "voorbeeld · geen rev8c-export";
+  }
+  function bladSrc(src) {
+    return (window.REVIT_SHEETS && window.REVIT_SHEETS[src]) || src;
+  }
+  function bladMeta(code) {
+    var b = META.bladen || [];
+    for (var i = 0; i < b.length; i++) if (b[i].code === code) return b[i];
+    return b[0] || { code: "W-02", naam: "Plattegrond", src: "tekeningen/W-02.png", w: 2200, h: 1557 };
+  }
+  function partOf(r) { return (r && r[7]) || ""; }
+  function bladOf(r) { return (r && r[9]) || "W-02"; }
+  function uiteindeOf(r) { return (r && r[10]) || "Haaks / haaks"; }
+
+  /* Zones in procenten van het blad: [x, y, b, h] */
+  var ZONES = {
+    "W-02": {
+      achter: [31.5, 22.5, 39.5, 7], links: [31.5, 29, 3.5, 31], rechts: [67.5, 29, 3.5, 31], voor: [35, 58.5, 32.5, 4.5],
+      kolLA: [31, 22, 5.5, 8], kolRA: [66.5, 22, 5.5, 8], kolLV: [31, 57.5, 5.5, 8], kolRV: [66.5, 57.5, 5.5, 8]
+    },
+    "W-03": {
+      achter: [14, 21.5, 38.5, 4], voor: [14, 58.5, 38.5, 4.5], links: [13.5, 22, 3.5, 40], rechts: [49.5, 22, 3.5, 40],
+      palenL: [12.5, 21, 5, 42], palenR: [48.5, 21, 5, 42], palenA: [14, 20.5, 39, 5], palenV: [14, 57.5, 39, 5.5]
+    },
+    "W-04": {
+      dak: [15.5, 23, 37.5, 41], achter: [15.5, 22.5, 37.5, 4], voor: [15.5, 59, 37.5, 5],
+      links: [15, 23, 4, 41], rechts: [49.5, 23, 4, 41], hwa: [49, 23.5, 4.5, 6]
+    },
+    "W-05": { dak: [32.5, 21, 38.5, 40.5], hwa: [67, 21.5, 4, 5] },
+    "W-06": { plafond: [33, 22, 37.5, 39.5] },
+    "W-07": { links: [8, 20, 40, 48], rechts: [50, 20, 42, 42], dakL: [8, 20, 40, 10], dakR: [50, 20, 42, 9] },
+    "W-08": { wand: [6, 12.5, 55, 53], boven: [6, 12.5, 55, 8], onder: [6, 60, 55, 5.5], kolommen: [54, 12.5, 7.5, 53] },
+    "W-09": {
+      voor: [18, 12, 22.5, 27], achter: [61, 12, 22.5, 27], links: [20.5, 50, 16.5, 27], rechts: [62, 50, 16.5, 27],
+      boeiVoor: [18, 12, 22.5, 6], boeiAchter: [61, 12, 22.5, 6], fund: [18, 33, 22.5, 7]
+    },
+    "W-10": { kolom1: [24, 9, 30, 21], wand: [17, 37, 34, 15], kolom2: [17, 63, 35, 23], bekleding: [17, 64, 34, 10] },
+    "W-11": { dakrandL: [0, 12, 25, 28], dakrandR: [30, 12, 31, 28], sandwich: [0, 50, 26, 32], rail: [51, 54, 9, 22] },
+    "E-01": { plan: [31, 26, 34, 37], spots: [34, 34, 28, 26], wand: [31, 26, 34, 6] },
+    "W-12": { plan: [31, 26, 34, 37] }
+  };
+
+  function zonesVoor(r, blad) {
+    var g = r[0], o = String(r[1]).toLowerCase(), pid = String(r[7] || "").toUpperCase();
+    var Z = ZONES[blad] || {};
+    var out = [];
+    function add(k) { if (Z[k]) out.push(Z[k]); }
+    if (blad === "W-02") {
+      if (g === "Bekleding" || g === "HSB-Wanden" || g === "Plaatwerk") add("achter");
+      else if (g === "Kolommen" || (g === "Zetwerk" && o.indexOf("kolom") >= 0)) { add("kolLA"); add("kolRA"); add("kolLV"); add("kolRV"); }
+      else if (g === "Schuifpuien" || g === "Fundering") { add("links"); add("rechts"); add("voor"); }
+      else if (g === "Boei" || g === "Zetwerk") { add("links"); add("rechts"); add("voor"); add("achter"); }
+      else { add("achter"); add("voor"); }
+    } else if (blad === "W-03") {
+      if (/schroef/i.test(r[1])) {
+        if (/800/.test(r[1])) { add("palenV"); } else { add("palenA"); add("palenL"); add("palenR"); }
+      } else if (/ACHTER/.test(pid)) add("achter");
+      else if (/VOOR/.test(pid)) add("voor");
+      else { add("links"); add("rechts"); }
+    } else if (blad === "W-04") {
+      if (g === "HWA") add("hwa");
+      else if (/RA01|AF01|achterhout.*achter/i.test(pid + " " + o) && /RA01/.test(pid)) add("achter");
+      else if (/RV01|AF-V01|AH-VOOR/.test(pid)) add("voor");
+      else if (/RL0|RR0|OP-LINKS|OP-RECHTS/.test(pid)) { add("links"); add("rechts"); }
+      else if (/OP-VOOR/.test(pid)) add("voor");
+      else add("dak");
+    } else if (blad === "W-05") { add("dak"); if (g === "HWA") add("hwa"); }
+    else if (blad === "W-06") add("plafond");
+    else if (blad === "W-07") { add("dakL"); add("dakR"); }
+    else if (blad === "W-08") {
+      if (/BOV/.test(pid)) add("boven");
+      else if (/OND/.test(pid)) add("onder");
+      else add("wand");
+    } else if (blad === "W-09") {
+      if (g === "Bekleding") add("achter");
+      else if (g === "Boei") { add("boeiVoor"); }
+      else if (g === "Fundering") add("fund");
+      else if (/-L-/.test(pid)) add("links");
+      else if (/-R-/.test(pid)) add("rechts");
+      else if (/-V-/.test(pid)) add("voor");
+      else { add("voor"); add("links"); add("rechts"); }
+    } else if (blad === "W-10") {
+      if (g === "Bekleding") add("bekleding");
+      else if (g === "Plaatwerk" || /SW/.test(pid)) add("wand");
+      else if (g === "HWA") add("kolom2");
+      else { add("kolom1"); add("kolom2"); }
+    } else if (blad === "W-11") {
+      if (/looprail|onderprofiel|glasdrager|wiel|loopsysteem/i.test(o)) add("rail");
+      else if (g === "Dakpakket") add("dakrandL");
+      else { add("dakrandL"); add("dakrandR"); }
+    } else if (blad === "E-01" || blad === "W-12") {
+      if (/spot/i.test(o)) add("spots");
+      else if (/wcd|schakelaar|wandlamp/i.test(o)) add("wand");
+      else add("plan");
+    }
+    return out;
+  }
+
+  function huidigeBlad() {
+    var k = state.order + ":" + state.step;
+    if (state.blad && state.blad[k]) return state.blad[k];
+    return STEP_BLAD[state.step] || "W-02";
+  }
+  function zetBlad(code) {
+    if (!state.blad) state.blad = {};
+    state.blad[state.order + ":" + state.step] = code;
+  }
+
+  function overlaySvg(blad) {
+    var rs = rows();
+    var sel = state.sel;
+    var h = '<svg class="hl-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="false">';
+    // klikzones: alle regels die op dit blad horen, zodat tikken op de tekening het onderdeel kiest
+    rs.forEach(function (r, i) {
+      if (bladOf(r) !== blad) return;
+      zonesVoor(r, blad).forEach(function (z) {
+        h += '<rect class="hl-zone" data-zone="' + i + '" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '"><title>' + esc(partOf(r) + " · " + r[1]) + "</title></rect>";
+      });
+    });
+    if (sel !== null && sel !== undefined && rs[sel]) {
+      var r = rs[sel];
+      var zb = blad;
+      zonesVoor(r, zb).forEach(function (z) {
+        h += '<rect class="hl-on" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '" rx="0.6"/>';
+      });
+      var zz = zonesVoor(r, zb)[0];
+      if (zz) {
+        var label = partOf(r) || r[1];
+        if (label.length > 34) label = label.slice(0, 32) + "…";
+        var ly = Math.max(3, zz[1] - 1.2);
+        h += '<g class="hl-label"><rect x="' + zz[0] + '" y="' + (ly - 3) + '" width="' + Math.min(46, label.length * 1.15 + 2) + '" height="3.6" rx="0.5"/>' +
+          '<text x="' + (zz[0] + 0.8) + '" y="' + (ly - 0.4) + '">' + esc(label) + "</text></g>";
+      }
+    }
+    return h + "</svg>";
+  }
+
+  function bladKiezer(blad) {
+    var b = META.bladen || [];
+    var h = '<div class="blad-kiezer" role="tablist" aria-label="Revit-blad">';
+    b.forEach(function (x) {
+      h += '<button type="button" class="blad-btn' + (x.code === blad ? " current" : "") + '" data-blad="' + x.code + '" title="' + esc(x.code + " · " + x.naam) + '">' + esc(x.code) + "</button>";
+    });
+    return h + "</div>";
+  }
+
+  function sheetHtml(blad, opt) {
+    opt = opt || {};
+    var m = bladMeta(blad);
+    var rs = rows();
+    var sel = state.sel;
+    var info = "Blad " + m.code + " · " + m.naam;
+    if (sel !== null && sel !== undefined && rs[sel]) {
+      info += " · oplicht: " + (partOf(rs[sel]) || rs[sel][1]);
+    }
+    return '<div class="sheet-wrap">' +
+      (opt.kiezer === false ? "" : bladKiezer(blad)) +
+      '<div class="sheet-stage"><div class="sheet-box" style="aspect-ratio:' + m.w + " / " + m.h + '">' +
+      '<img class="revit-sheet" src="' + bladSrc(m.src) + '" alt="Revit-blad ' + esc(m.code + " " + m.naam) + '" data-full="' + esc(m.code) + '">' +
+      overlaySvg(blad) +
+      "</div></div>" +
+      '<div class="sheet-cap">' + esc(info) + " · tik op een zone om het onderdeel te kiezen</div>" +
+      "</div>";
+  }
+
+  function oudRevit(key, alt) {
+    var pack = (window.REVIT_DRAWINGS && window.REVIT_DRAWINGS[state.order]) || {};
+    var src = pack[key] || "";
+    return '<figure class="revit-fig"><img class="revit-zoom" src="' + src + '" alt="' + esc(alt) + '"><figcaption>Voorbeeldtekening · tik om te vergroten</figcaption></figure>';
+  }
+
+  function zaagPageSize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!isRev8c()) {
+      if (w <= 820) return h < 700 ? 3 : 4;
+      if (h <= 640) return 2;
+      if (w <= 1180) return 3;
+      return 6;
+    }
+    if (w <= 820) return h < 700 ? 3 : 4;
+    if (h <= 640) return 4;
+    if (w <= 1180) return 6;
+    return 8;
+  }
+
+  function zaagLijstHtml() {
+    var rs = rows();
+    var size = zaagPageSize();
+    var pages = Math.max(1, Math.ceil(rs.length / size));
+    if (state.zpag >= pages) state.zpag = pages - 1;
+    if (state.zpag < 0) state.zpag = 0;
+    // als een onderdeel gekozen is via de tekening, spring naar zijn pagina
+    if (state.selFollow && state.sel !== null && state.sel !== undefined) {
+      state.zpag = Math.floor(state.sel / size);
+      state.selFollow = false;
+    }
+    var start = state.zpag * size;
+    var picked = state.zaag[state.order] || {};
+    var st = state.stukken[state.order] || {};
+    var h = '<div class="zaag-table" id="zaagScroll"><table class="zaag-tbl"><thead><tr><th></th><th>Part_ID</th><th>Onderdeel</th><th class="num">D×B</th><th class="num">Lengte</th><th class="num">Aantal</th><th>Blad</th></tr></thead><tbody>';
+    for (var i = start; i < Math.min(rs.length, start + size); i++) {
+      var r = rs[i];
+      var n = st[i] || 0;
+      var on = !!picked[i] || (r[5] && n >= r[5]);
+      var sel = state.sel === i;
+      h += '<tr class="zaag-row' + (on ? " picked" : "") + (sel ? " sel" : "") + '" data-zi="' + i + '">' +
+        '<td><span class="tick" data-tick="' + i + '" title="Afvinken">' + (on ? "✓" : "") + "</span></td>" +
+        '<td class="pid" data-pid="' + i + '"><button type="button" class="pid-btn" data-pid="' + i + '">' + esc(partOf(r) || "—") + "</button></td>" +
+        "<td>" + esc(r[1]) + '<span class="groep-tag">' + esc(r[0]) + "</span></td>" +
+        '<td class="num">' + nl(r[2]) + "×" + nl(r[3]) + "</td>" +
+        '<td class="num">' + nl(r[4]) + "</td>" +
+        '<td class="num">' + (n ? n + "/" : "") + nl(r[5]) + "</td>" +
+        '<td class="bladcel">' + esc(isRev8c() ? bladOf(r) : "") + "</td></tr>";
+    }
+    h += "</tbody></table></div>";
+    h += '<div class="zaag-nav">' +
+      '<button type="button" class="zaag-prev" data-zpag="-1"' + (state.zpag === 0 ? " disabled" : "") + ">← Vorige</button>" +
+      "<span>Zaaglijst " + (start + 1) + "–" + Math.min(rs.length, start + size) + " van " + rs.length + " · " + esc(revTekst()) + "</span>" +
+      '<button type="button" class="zaag-next" data-zpag="1"' + (state.zpag >= pages - 1 ? " disabled" : "") + ">Volgende →</button>" +
+      "</div>";
+    return h;
+  }
+
+  function step1Draw() {
+    var o = ORDERS[state.order];
+    if (!isRev8c()) {
+      return '<div class="tables step1-tables">' +
+        '<div class="step1-revit">' + revitSections() + "</div>" +
+        '<div class="tbl-wrap zaag-wrap"><div class="tbl-head"><span>Zaaglijst · tik om af te vinken</span><span>' + esc(o.note) + "</span></div>" + zaagLijstHtml() + "</div>" +
+        "</div>";
+    }
+    return '<div class="step1-split step1-tables">' +
+      '<div class="step1-revit">' + sheetHtml(huidigeBlad()) + '</div>' +
+      '<div class="tbl-wrap zaag-wrap"><div class="tbl-head"><span>Zaaglijst rev8c · ' + rows().length + ' regels · tik Part_ID om op te lichten</span><span>' + esc(orderCode()) + "</span></div>" + zaagLijstHtml() + "</div>" +
+      "</div>";
+  }
+
+  function drawingFor(n) {
+    if (n === 1) return step1Draw();
+    if (isRev8c()) {
+      var blad = huidigeBlad();
+      var extra = "";
+      if (n === 5) extra = dakVolgorde();
+      return '<div class="step-sheet' + (extra ? " with-seq" : "") + '">' + sheetHtml(blad) + extra + "</div>";
+    }
+    if (n === 2) return oudRevit("fundering", "Funderingsplan");
+    if (n === 3) return oudRevit("wanden", "HSB-wand");
+    if (n === 4) return '<div class="revit-pair">' + oudRevit("schuifpui", "Voorgevel schuifpui") + oudRevit("schuifpuiDetail", "Doorsnede schuifpui onderrail") + "</div>";
+    if (n === 5) return '<div class="revit-dak">' + oudRevit("dak", "Dakconstructie") + dakVolgorde() + "</div>";
+    if (n === 6) return oudRevit("samenbouwen", "Voorgevel samenbouwen");
+    return oudRevit("elektra", "Elektratekening");
+  }
+
+  /* ---------- verplichte montagecontroles ---------- */
+  var VERPLICHT = {
+    2: { id: "fundering", titel: "Haaksheid & waterpas fundering vóór opbouw", tekst: "Kruismaten (max. 5 mm verschil) en waterpas van schroefpalen en funderingsbalken gecontroleerd." },
+    3: { id: "elektra", titel: "Elektra controleren vóór wand dichtzetten", tekst: "Leidingen, dozen en sparingen in de HSB-wand gecontroleerd voordat de wand wordt dichtgezet." },
+    6: { id: "hwa", titel: "HWA en aansluitingen controleren vóór oplevering", tekst: "Hemelwaterafvoer en aansluiting schuifpui gecontroleerd vóór afronden." }
+  };
+  function verplichtOk(step) {
+    var v = VERPLICHT[step];
+    if (!v) return true;
+    var m = state.verplicht[state.order] || {};
+    return !!m[v.id];
+  }
+  function verplichtHtml(step) {
+    var v = VERPLICHT[step];
+    if (!v) return "";
+    var ok = verplichtOk(step);
+    return '<button type="button" class="verplicht' + (ok ? " ok" : "") + '" data-verplicht="' + v.id + '" aria-pressed="' + (ok ? "true" : "false") + '">' +
+      '<span class="verplicht-kop">' + (ok ? "✓ Gecontroleerd" : "Verplichte controle") + "</span>" +
+      "<strong>" + esc(v.titel) + "</strong>" +
+      "<span>" + esc(v.tekst) + "</span></button>";
+  }
+
+  /* ---------- zaagtafel ---------- */
+  function stukAantal(i) {
+    var st = state.stukken[state.order] || {};
+    return st[i] || 0;
+  }
+  function zaagtafelHtml() {
+    var rs = rows();
+    if (!rs.length) return "<p>Geen zaaglijst.</p>";
+    if (state.zt >= rs.length) state.zt = rs.length - 1;
+    if (state.zt < 0) state.zt = 0;
+    var i = state.zt;
+    var r = rs[i];
+    var n = stukAantal(i);
+    var tot = Number(r[5]) || 0;
+    var blad = isRev8c() ? bladOf(r) : "W-02";
+    var card = '<article class="zt-card">' +
+      '<div class="zt-top"><span class="zt-nr">Kaart ' + (i + 1) + " / " + rs.length + "</span><span class=\"zt-groep\">" + esc(r[0]) + "</span><span class=\"zt-blad\">Blad " + esc(blad) + "</span></div>" +
+      '<div class="zt-pid">' + esc(partOf(r) || r[1]) + "</div>" +
+      '<div class="zt-naam">' + esc(r[1]) + "</div>" +
+      '<div class="zt-maten">' +
+        '<div><span>Netto lengte</span><strong>' + nl(r[4]) + ' <small>mm</small></strong></div>' +
+        '<div><span>Kopmaat D×B</span><strong>' + nl(r[2]) + "×" + nl(r[3]) + ' <small>mm</small></strong></div>' +
+        '<div><span>Aantal</span><strong>' + nl(tot) + "</strong></div>" +
+        '<div><span>Uiteinden</span><strong class="zt-eind">' + esc(uiteindeOf(r)) + "</strong></div>" +
+      "</div>" +
+      '<div class="zt-tel">' + n + " / " + tot + " gezaagd</div>" +
+      '<div class="zt-stukken">' + stukkenKnoppen(i, tot, n) + "</div>" +
+      (r[8] ? '<p class="zt-opm">' + esc(r[8]) + "</p>" : "") +
+      '<div class="zt-knoppen">' +
+        '<button type="button" class="zt-big" data-zt="-1"' + (i === 0 ? " disabled" : "") + ">Vorige</button>" +
+        '<button type="button" class="zt-big zt-plus" data-ztplus="1">+1 gezaagd</button>' +
+        '<button type="button" class="zt-big" data-zt="1"' + (i === rs.length - 1 ? " disabled" : "") + ">Volgende</button>" +
+      "</div></article>";
+    var tek = isRev8c() ? sheetHtml(blad, { kiezer: false }) : '<div class="sheet-wrap">' + oudRevit("doorsnedeLangs", "Doorsnede") + "</div>";
+    return '<div class="zt-layout">' + card + '<div class="zt-tek">' + tek + "</div></div>";
+  }
+  function stukkenKnoppen(i, tot, n) {
+    var h = "";
+    var max = Math.min(tot, 12);
+    for (var k = 1; k <= max; k++) {
+      h += '<button type="button" class="stuk' + (k <= n ? " on" : "") + '" data-stuk="' + i + '" data-stukn="' + k + '" aria-label="Stuk ' + k + '">' + (k <= n ? "✓" : k) + "</button>";
+    }
+    if (tot > max) h += '<span class="stuk-meer">+' + (tot - max) + " via +1 gezaagd</span>";
+    return h;
+  }
+
+  /* ---------- TV ---------- */
+  function tvHtml() {
+    var rs = rows();
+    var st = state.stukken[state.order] || {};
+    var picked = state.zaag[state.order] || {};
+    var open = [];
+    var openStuks = 0, totStuks = 0;
+    rs.forEach(function (r, i) {
+      var tot = Number(r[5]) || 0;
+      totStuks += tot;
+      var n = picked[i] ? tot : (st[i] || 0);
+      if (n < tot) { open.push({ r: r, rest: tot - n, i: i }); openStuks += tot - n; }
+    });
+    var blad = huidigeBlad();
+    if (state.sel !== null && state.sel !== undefined && rs[state.sel] && isRev8c()) blad = bladOf(rs[state.sel]);
+    var lijst = open.slice(0, 8).map(function (x) {
+      return "<li><strong>" + esc(partOf(x.r) || x.r[1]) + "</strong><span>" + esc(x.r[1]) + "</span><em>" + x.rest + " open · " + nl(x.r[4]) + " mm</em></li>";
+    }).join("");
+    if (open.length > 8) lijst += "<li class=\"meer\">+ " + (open.length - 8) + " regels nog open</li>";
+    if (!open.length) lijst = "<li>Alles gezaagd</li>";
+    var stappen = STEPS.map(function (s) {
+      return '<span class="tv-stap' + (state.done[s.n] ? " done" : "") + (s.n === state.step ? " current" : "") + '">' + (state.done[s.n] ? "✓" : s.n) + " " + esc(s.short) + "</span>";
+    }).join("");
+    return '<div class="tv-layout">' +
+      '<div class="tv-tek">' + (isRev8c() ? sheetHtml(blad, { kiezer: false }) : oudRevit("doorsnedeLangs", "Doorsnede")) + "</div>" +
+      '<aside class="tv-info">' +
+        '<div class="tv-kop">' + esc(orderCode()) + " · " + esc(revTekst()) + "</div>" +
+        '<div class="tv-groot">' + openStuks + '<small> stuks nog open</small></div>' +
+        '<div class="tv-sub">' + open.length + " van " + rs.length + " zaagregels open · " + totStuks + " stuks totaal</div>" +
+        '<div class="tv-prog">Stap ' + state.step + " van 7 · " + doneCount() + " / 7 afgerond</div>" +
+        '<div class="tv-stappen">' + stappen + "</div>" +
+        '<h2>Nog te zagen</h2><ul class="tv-open">' + lijst + "</ul>" +
+      "</aside></div>";
+  }
+
+  function renderStamp() {
+    var el = $("revStamp");
+    if (!el) return;
+    if (isRev8c()) el.innerHTML = "<strong>" + esc(META.revisie || "rev8c") + "</strong> · " + esc(META.datum || "27-12-2026") + ' · <span id="revOrder">' + esc(orderCode()) + "</span>";
+    else el.innerHTML = "<strong>voorbeeld</strong> · " + esc(orderCode());
+    var sel = $("orderSel");
+    if (sel) sel.value = state.order;
+  }
+
+  function renderModes() {
+    document.body.classList.toggle("mode-zaagtafel", state.mode === "zaagtafel");
+    document.body.classList.toggle("mode-tv", state.mode === "tv");
+    document.body.classList.toggle("mode-oplevering", state.mode === "oplevering");
+    document.body.classList.toggle("theme-donker", state.theme === "donker");
+    document.body.classList.toggle("theme-contrast", state.theme === "contrast");
+    document.body.classList.remove("tv");
+    document.querySelectorAll("[data-mode]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-mode") === state.mode ? "true" : "false");
+    });
+    document.querySelectorAll("[data-theme]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-theme") === state.theme ? "true" : "false");
+    });
+    var zv = $("zaagtafelView"), tv = $("tvView");
+    var stage = $("stage"), tl = $("timeline"), bb = document.querySelector(".bottombar");
+    var werk = state.mode === "werkplaats";
+    if (stage) stage.hidden = !werk;
+    if (tl) tl.hidden = !werk;
+    if (bb) bb.hidden = !werk;
+    if (zv) {
+      zv.hidden = state.mode !== "zaagtafel";
+      if (state.mode === "zaagtafel") zv.innerHTML = zaagtafelHtml();
+    }
+    if (tv) {
+      tv.hidden = state.mode !== "tv";
+      if (state.mode === "tv") tv.innerHTML = tvHtml();
+    }
+    renderOplevering();
+  }
+
+  function kiesOnderdeel(i, fromZone) {
+    state.sel = i;
+    var r = rows()[i];
+    if (r && isRev8c()) {
+      if (state.mode === "werkplaats") zetBlad(bladOf(r));
+      if (state.mode === "zaagtafel") state.zt = i;
+    }
+    if (fromZone) state.selFollow = true;
+    save();
+    render();
+  }
+
+
+  var renderSideOrig = renderSide;
+  renderSide = function () {
+    renderSideOrig();
+    var box = $("sidePane");
+    if (!box) return;
+    var v = verplichtHtml(state.step);
+    if (v) box.insertAdjacentHTML("afterbegin", v);
+    if (state.step === 1 && isRev8c()) {
+      var note = box.querySelector(".overview-note");
+      if (note) note.textContent = "Elektra: 8 regels uit rev8c · één 16A-groep · zie stap 7 en blad E-01";
+    }
+  };
+
+  var renderOrig = render;
+  render = function () {
+    renderOrig();
+    renderStamp();
+    renderModes();
+    var b = $("btnDone");
+    if (b && !state.done[state.step] && !verplichtOk(state.step)) {
+      b.textContent = "Eerst verplichte controle ✓";
+    }
+  };
+
+  $("btnDone").addEventListener("click", function (e) {
+    if (!state.done[state.step] && !verplichtOk(state.step)) {
+      e.stopImmediatePropagation();
+      var v = VERPLICHT[state.step];
+      alert("Verplichte controle eerst afvinken: " + (v ? v.titel : ""));
+    }
+  }, true);
+
+  document.addEventListener("click", function (e) {
+    var mb = e.target.closest("[data-mode]");
+    if (mb) {
+      state.mode = mb.getAttribute("data-mode");
+      save();
+      render();
+      return;
+    }
+    var th = e.target.closest("[data-theme]");
+    if (th) {
+      state.theme = th.getAttribute("data-theme");
+      save();
+      render();
+      return;
+    }
+    var bb = e.target.closest("[data-blad]");
+    if (bb) {
+      zetBlad(bb.getAttribute("data-blad"));
+      save();
+      render();
+      return;
+    }
+    var zp = e.target.closest("[data-zpag]");
+    if (zp) {
+      state.zpag += parseInt(zp.getAttribute("data-zpag"), 10) || 0;
+      render();
+      return;
+    }
+    var pid = e.target.closest("[data-pid]");
+    if (pid) {
+      e.stopPropagation();
+      kiesOnderdeel(parseInt(pid.getAttribute("data-pid"), 10));
+      return;
+    }
+    var zone = e.target.closest("[data-zone]");
+    if (zone) {
+      kiesOnderdeel(parseInt(zone.getAttribute("data-zone"), 10), true);
+      return;
+    }
+    var tick = e.target.closest("[data-tick]");
+    if (tick) {
+      e.stopPropagation();
+      var i = tick.getAttribute("data-tick");
+      if (!state.zaag[state.order]) state.zaag[state.order] = {};
+      if (state.zaag[state.order][i]) delete state.zaag[state.order][i];
+      else state.zaag[state.order][i] = true;
+      save();
+      render();
+      return;
+    }
+    var vp = e.target.closest("[data-verplicht]");
+    if (vp) {
+      var id = vp.getAttribute("data-verplicht");
+      if (!state.verplicht[state.order]) state.verplicht[state.order] = {};
+      state.verplicht[state.order][id] = !state.verplicht[state.order][id];
+      save();
+      render();
+      return;
+    }
+    var zm = e.target.closest("[data-zt]");
+    if (zm) {
+      state.zt += parseInt(zm.getAttribute("data-zt"), 10) || 0;
+      state.sel = state.zt;
+      save();
+      render();
+      return;
+    }
+    var plus = e.target.closest("[data-ztplus]");
+    if (plus) {
+      var rs = rows();
+      var i = state.zt;
+      var tot = Number(rs[i] && rs[i][5]) || 0;
+      if (!state.stukken[state.order]) state.stukken[state.order] = {};
+      var n = state.stukken[state.order][i] || 0;
+      state.stukken[state.order][i] = Math.min(tot, n + 1);
+      if (state.stukken[state.order][i] >= tot) {
+        if (!state.zaag[state.order]) state.zaag[state.order] = {};
+        state.zaag[state.order][i] = true;
+      }
+      save();
+      render();
+      return;
+    }
+    var stuk = e.target.closest("[data-stuk]");
+    if (stuk) {
+      var i2 = parseInt(stuk.getAttribute("data-stuk"), 10);
+      var k = parseInt(stuk.getAttribute("data-stukn"), 10);
+      if (!state.stukken[state.order]) state.stukken[state.order] = {};
+      var cur = state.stukken[state.order][i2] || 0;
+      state.stukken[state.order][i2] = (cur === k) ? k - 1 : k;
+      save();
+      render();
+      return;
+    }
+    var img = e.target.closest("img.revit-sheet");
+    if (img && !e.target.closest("[data-zone]")) {
+      openLightbox(img.getAttribute("src"), img.getAttribute("alt"));
+    }
+  });
+
+  $("orderSel").addEventListener("change", function () {
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set("order", orderCode());
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) {}
+  });
+
+  function openOrderQr() {
+    var code = orderCode();
+    var svg = (window.ORDER_QR && window.ORDER_QR[code]) || "";
+    var url = "https://monoshort.github.io/overkapping-werkplaats/?order=" + encodeURIComponent(code) + "&v=werkplaats20261227a";
+    $("orderQrSub").textContent = code + " · " + revTekst();
+    $("orderQrBody").innerHTML = '<div class="orderqr-svg">' + svg + "</div><p class=\"orderqr-url\">" + esc(url) + "</p><p>Scan de QR-code op het werkboekje of de pakbon om deze order en revisie direct te openen.</p>";
+    $("orderQrModal").hidden = false;
+  }
+  $("btnOrderQr").addEventListener("click", openOrderQr);
+  $("btnOrderQrClose").addEventListener("click", function () { $("orderQrModal").hidden = true; });
+  $("orderQrModal").addEventListener("click", function (e) { if (e.target === $("orderQrModal")) $("orderQrModal").hidden = true; });
+
+
+  /* ---------- R7: Oplevering (montage-dagplanning & digitaal opleverprotocol) ---------- */
+  var PLAN = [
+    { id: "fundering", tijd: "07:30–09:30", titel: "Fundering", tekst: "Schroefpalen, funderingsbalken, haaksheid & waterpas" },
+    { id: "hsb", tijd: "09:30–12:00", titel: "Opbouw / HSB", tekst: "Kolommen stellen, HSB-wanden plaatsen, elektra vóór dichtzetten" },
+    { id: "dak", tijd: "12:30–14:30", titel: "Dak / EPDM", tekst: "Dakconstructie, OSB, EPDM en daktrim" },
+    { id: "glas", tijd: "14:30–16:00", titel: "Glaswanden", tekst: "Schuifpuien plaatsen en afstellen" },
+    { id: "elektra", tijd: "16:00–16:45", titel: "Elektra", tekst: "Spots, WCD en schakelaar aansluiten en testen" },
+    { id: "oplevering", tijd: "16:45–17:30", titel: "Oplevering", tekst: "Eindcontrole, foto's, handtekening klant" }
+  ];
+  var EIND = [
+    { id: "waterpas", titel: "Waterpas & haaksheid" },
+    { id: "pui", titel: "Schuifpuien lopen soepel" },
+    { id: "elektra", titel: "Elektra getest" },
+    { id: "epdm", titel: "EPDM / HWA dicht" },
+    { id: "terrein", titel: "Terrein schoon" }
+  ];
+  function oplData() {
+    if (!state.oplev) state.oplev = {};
+    var o = state.oplev[state.order];
+    if (!o) o = state.oplev[state.order] = { plan: {}, eind: {}, fotos: [], sig: "", klant: "", datum: "" };
+    o.plan = o.plan || {}; o.eind = o.eind || {}; o.fotos = o.fotos || [];
+    return o;
+  }
+  function vandaag() {
+    var d = new Date();
+    return String(d.getDate()).padStart(2, "0") + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + d.getFullYear();
+  }
+  function opleveringHtml() {
+    var o = oplData();
+    var tab = state.oplTab === "protocol" ? "protocol" : "planning";
+    var planOk = PLAN.filter(function (p) { return o.plan[p.id] && o.plan[p.id].ok; }).length;
+    var eindOk = EIND.filter(function (p) { return o.eind[p.id]; }).length;
+    var plan = PLAN.map(function (p) {
+      var s = o.plan[p.id] || {};
+      return '<div class="opl-blok' + (s.ok ? " ok" : "") + '">' +
+        '<button type="button" class="opl-vink" data-opl-plan="' + p.id + '" aria-pressed="' + (s.ok ? "true" : "false") + '">' + (s.ok ? "✓" : "") + "</button>" +
+        '<div class="opl-blok-tekst"><strong>' + esc(p.titel) + '</strong><span class="opl-tijd">' + esc(p.tijd) + '</span><small>' + esc(p.tekst) + "</small></div>" +
+        '<input type="text" class="opl-notitie" data-opl-note="' + p.id + '" maxlength="80" placeholder="Notitie" value="' + esc(s.note || "") + '" aria-label="Notitie ' + esc(p.titel) + '">' +
+        "</div>";
+    }).join("");
+    var eind = EIND.map(function (p) {
+      var ok = !!o.eind[p.id];
+      return '<button type="button" class="opl-eind' + (ok ? " ok" : "") + '" data-opl-eind="' + p.id + '" aria-pressed="' + (ok ? "true" : "false") + '"><span class="opl-vink klein">' + (ok ? "✓" : "") + "</span>" + esc(p.titel) + "</button>";
+    }).join("");
+    var fotos = o.fotos.map(function (f, i) {
+      return '<span class="opl-foto"><img src="' + f + '" alt="Opleverfoto ' + (i + 1) + '"><button type="button" data-opl-foto-weg="' + i + '" aria-label="Foto ' + (i + 1) + ' verwijderen">✕</button></span>';
+    }).join("");
+    return '<div class="opl-layout" data-opltab="' + tab + '">' +
+      '<div class="opl-tabs" role="group" aria-label="Oplevering onderdelen">' +
+        '<button type="button" class="opl-tab" data-opl-tab="planning" aria-pressed="' + (tab === "planning") + '">Dagplanning ' + planOk + "/6</button>" +
+        '<button type="button" class="opl-tab" data-opl-tab="protocol" aria-pressed="' + (tab === "protocol") + '">Opleverprotocol ' + eindOk + "/5</button>" +
+      "</div>" +
+      '<section class="opl-paneel opl-plan"><header class="opl-kop"><h2>Montage-dagplanning</h2><span>' + planOk + " / 6 blokken klaar · " + esc(orderCode()) + "</span></header>" +
+        '<div class="opl-blokken">' + plan + "</div></section>" +
+      '<section class="opl-paneel opl-protocol"><header class="opl-kop"><h2>Digitaal opleverprotocol</h2><span>' + eindOk + " / 5 eindcontroles · " + esc(revTekst()) + "</span></header>" +
+        '<div class="opl-eind-lijst">' + eind + "</div>" +
+        '<div class="opl-fotos-rij"><label class="opl-foto-knop">Foto\'s toevoegen<input type="file" id="oplFotoInput" accept="image/*" capture="environment" multiple hidden></label>' +
+          '<div class="opl-fotos" id="oplFotos">' + (fotos || '<span class="opl-leeg">Nog geen foto\'s</span>') + "</div></div>" +
+        '<div class="opl-sig-rij"><div class="opl-sig-kop"><span>Handtekening klant</span><button type="button" class="opl-klein" id="oplSigWis">Wissen</button></div>' +
+          '<canvas id="oplSig" class="opl-sig" aria-label="Handtekeningvlak"></canvas></div>' +
+        '<div class="opl-velden"><label>Naam klant<input type="text" id="oplKlant" maxlength="60" value="' + esc(o.klant || "") + '" placeholder="Naam klant"></label>' +
+          '<label>Datum<input type="text" id="oplDatum" maxlength="10" value="' + esc(o.datum || vandaag()) + '" placeholder="dd-mm-jjjj"></label></div>' +
+        '<div class="opl-export"><button type="button" class="opl-exp" id="oplExpPdf">Exporteer opleverrapport (PDF)</button><button type="button" class="opl-exp sec" id="oplExpJson">Exporteer (JSON)</button></div>' +
+      "</section></div>";
+  }
+
+  var sigTekent = false, sigVorige = null, sigVuil = false;
+  function sigInit() {
+    var c = $("oplSig");
+    if (!c) return;
+    var r = c.getBoundingClientRect();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.max(10, Math.round(r.width * dpr));
+    c.height = Math.max(10, Math.round(r.height * dpr));
+    var ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    var o = oplData();
+    if (o.sig) {
+      var img = new Image();
+      img.onload = function () { ctx.drawImage(img, 0, 0, c.width, c.height); };
+      img.src = o.sig;
+    }
+    function pos(e) {
+      var b = c.getBoundingClientRect();
+      return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height];
+    }
+    c.onpointerdown = function (e) {
+      e.preventDefault();
+      sigTekent = true; sigVuil = false;
+      try { c.setPointerCapture(e.pointerId); } catch (x) {}
+      sigVorige = pos(e);
+    };
+    c.onpointermove = function (e) {
+      if (!sigTekent) return;
+      e.preventDefault();
+      var p = pos(e);
+      ctx.strokeStyle = "#10243a"; ctx.lineWidth = 2.4 * dpr; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(sigVorige[0], sigVorige[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+      sigVorige = p; sigVuil = true;
+    };
+    function einde() {
+      if (!sigTekent) return;
+      sigTekent = false;
+      if (sigVuil) { oplData().sig = c.toDataURL("image/png"); save(); }
+    }
+    c.onpointerup = einde; c.onpointercancel = einde; c.onpointerleave = einde;
+  }
+
+  function verkleinFoto(file, cb) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var max = 640, s = Math.min(1, max / Math.max(img.width, img.height));
+      var cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(img.width * s)); cv.height = Math.max(1, Math.round(img.height * s));
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      cb(cv.toDataURL("image/jpeg", 0.62));
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  }
+
+  function downloadBlob(blob, naam) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = naam;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
+  function rapportRegels() {
+    var o = oplData();
+    var L = [];
+    L.push("OPLEVERINGSRAPPORT · Tuinoverkapping Twente");
+    L.push("Order " + orderCode() + " · " + revTekst() + " · " + ORDERS[state.order].label);
+    L.push("");
+    L.push("MONTAGE-DAGPLANNING");
+    PLAN.forEach(function (p) {
+      var s = o.plan[p.id] || {};
+      L.push((s.ok ? "[x] " : "[ ] ") + p.tijd + "  " + p.titel + (s.note ? "  · notitie: " + s.note : ""));
+    });
+    L.push("");
+    L.push("EINDCONTROLE");
+    EIND.forEach(function (p) { L.push((o.eind[p.id] ? "[x] " : "[ ] ") + p.titel); });
+    L.push("");
+    L.push("Foto's: " + o.fotos.length);
+    L.push("Klant: " + (o.klant || "-"));
+    L.push("Datum: " + (o.datum || vandaag()));
+    L.push("Handtekening: " + (o.sig ? "geplaatst (zie hieronder)" : "ontbreekt"));
+    return L;
+  }
+
+  function dataUrlBytes(u) {
+    var bin = atob(u.split(",")[1]);
+    var a = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return a;
+  }
+  function naarJpeg(src, max, cb) {
+    if (!src) { cb(null); return; }
+    var img = new Image();
+    img.onload = function () {
+      var s = Math.min(1, max / Math.max(img.width, img.height));
+      var cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(img.width * s)); cv.height = Math.max(1, Math.round(img.height * s));
+      var ctx = cv.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      cb({ data: dataUrlBytes(cv.toDataURL("image/jpeg", 0.7)), w: cv.width, h: cv.height });
+    };
+    img.onerror = function () { cb(null); };
+    img.src = src;
+  }
+  function pdfTekst(t) {
+    var map = { "✓": "v", "·": "-", "–": "-", "×": "x", "’": "'", "“": '"', "”": '"' };
+    var out = "";
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (map[ch]) ch = map[ch];
+      var code = ch.charCodeAt(0);
+      if (code > 255) ch = "?";
+      if (ch === "(" || ch === ")" || ch === "\\") out += "\\";
+      out += ch;
+    }
+    return out;
+  }
+  function bouwPdf(regels, sig, fotos) {
+    var enc = new TextEncoder();
+    var objs = [];
+    function add(parts) { objs.push(parts); return objs.length; }
+    var pages = [];
+    var content = "BT /F1 16 Tf 40 800 Td (" + pdfTekst(regels[0]) + ") Tj ET\n";
+    var y = 776;
+    for (var i = 1; i < regels.length; i++) {
+      var bold = /^[A-Z \/]+$/.test(regels[i]) && regels[i].length > 3;
+      content += "BT /F1 " + (bold ? 12 : 10) + " Tf 40 " + y + " Td (" + pdfTekst(regels[i]) + ") Tj ET\n";
+      y -= regels[i] === "" ? 10 : 15;
+    }
+    var imgs = [];
+    if (sig) {
+      y -= 6;
+      var sw = 220, sh = Math.round(sw * sig.h / sig.w);
+      if (sh > 90) { sh = 90; sw = Math.round(sh * sig.w / sig.h); }
+      content += "q " + sw + " 0 0 " + sh + " 40 " + (y - sh) + " cm /Im0 Do Q\n";
+      content += "BT /F1 9 Tf 40 " + (y - sh - 12) + " Td (Handtekening klant) Tj ET\n";
+      y -= sh + 24;
+      imgs.push(sig);
+    }
+    var fx = 40;
+    fotos.forEach(function (f, k) {
+      var fw = 160, fh = Math.round(fw * f.h / f.w);
+      if (fh > 120) { fh = 120; fw = Math.round(fh * f.w / f.h); }
+      if (y - fh < 40) return;
+      content += "q " + fw + " 0 0 " + fh + " " + fx + " " + (y - fh) + " cm /Im" + imgs.length + " Do Q\n";
+      imgs.push(f);
+      fx += fw + 12;
+      if (fx + 160 > 555) { fx = 40; y -= fh + 10; }
+    });
+    var fontId = null;
+    var imgIds = [];
+    // reserve ids: 1 catalog, 2 pages, 3 page, 4 content, 5 font, then images
+    var nImgs = imgs.length;
+    var kids = "3 0 R";
+    var xobj = imgs.map(function (f, k) { return "/Im" + k + " " + (6 + k) + " 0 R"; }).join(" ");
+    var parts = [];
+    parts.push("<< /Type /Catalog /Pages 2 0 R >>");
+    parts.push("<< /Type /Pages /Kids [" + kids + "] /Count 1 >>");
+    parts.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> /XObject << " + xobj + " >> >> /Contents 4 0 R >>");
+    parts.push({ stream: enc.encode(content) });
+    parts.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    imgs.forEach(function (f) {
+      parts.push({ dict: "<< /Type /XObject /Subtype /Image /Width " + f.w + " /Height " + f.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + f.data.length + " >>", stream: f.data });
+    });
+    var chunks = [enc.encode("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")];
+    // binary comment
+    chunks = [new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x34,0x0a,0x25,0xe2,0xe3,0xcf,0xd3,0x0a])];
+    var len = chunks[0].length;
+    var offsets = [];
+    parts.forEach(function (p, idx) {
+      offsets.push(len);
+      var head, body;
+      if (typeof p === "string") { head = enc.encode((idx + 1) + " 0 obj\n" + p + "\nendobj\n"); chunks.push(head); len += head.length; return; }
+      var dict = p.dict || ("<< /Length " + p.stream.length + " >>");
+      head = enc.encode((idx + 1) + " 0 obj\n" + dict + "\nstream\n");
+      var tail = enc.encode("\nendstream\nendobj\n");
+      chunks.push(head, p.stream, tail);
+      len += head.length + p.stream.length + tail.length;
+    });
+    var xref = "xref\n0 " + (parts.length + 1) + "\n0000000000 65535 f \n";
+    offsets.forEach(function (o) { xref += String(o).padStart(10, "0") + " 00000 n \n"; });
+    xref += "trailer\n<< /Size " + (parts.length + 1) + " /Root 1 0 R >>\nstartxref\n" + len + "\n%%EOF\n";
+    chunks.push(enc.encode(xref));
+    return new Blob(chunks, { type: "application/pdf" });
+  }
+  function exporteerPdf() {
+    var o = oplData();
+    naarJpeg(o.sig, 500, function (sig) {
+      var fotos = o.fotos.slice(0, 6), klaar = [], n = 0;
+      if (!fotos.length) { downloadBlob(bouwPdf(rapportRegels(), sig, []), "Opleverrapport-" + orderCode() + ".pdf"); return; }
+      fotos.forEach(function (f, i) {
+        naarJpeg(f, 480, function (j) {
+          klaar[i] = j; n++;
+          if (n === fotos.length) downloadBlob(bouwPdf(rapportRegels(), sig, klaar.filter(Boolean)), "Opleverrapport-" + orderCode() + ".pdf");
+        });
+      });
+    });
+  }
+  function exporteerJson() {
+    var o = oplData();
+    var data = {
+      order: orderCode(), revisie: revTekst(), maat: ORDERS[state.order].label,
+      dagplanning: PLAN.map(function (p) { var s = o.plan[p.id] || {}; return { blok: p.titel, tijd: p.tijd, klaar: !!s.ok, notitie: s.note || "" }; }),
+      eindcontrole: EIND.map(function (p) { return { punt: p.titel, ok: !!o.eind[p.id] }; }),
+      fotos: o.fotos, klant: o.klant || "", datum: o.datum || vandaag(), handtekening: o.sig || ""
+    };
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "Opleverrapport-" + orderCode() + ".json");
+  }
+
+  function renderOplevering() {
+    var ov = $("opleveringView");
+    if (!ov) return;
+    ov.hidden = state.mode !== "oplevering";
+    if (state.mode !== "oplevering") return;
+    var act = document.activeElement;
+    var focusNote = act && act.getAttribute && act.getAttribute("data-opl-note");
+    ov.innerHTML = opleveringHtml();
+    sigInit();
+    if (focusNote) {
+      var inp = ov.querySelector('[data-opl-note="' + focusNote + '"]');
+      if (inp) inp.focus();
+    }
+  }
+
+
+  document.addEventListener("click", function (e) {
+    var t;
+    if ((t = e.target.closest("[data-opl-plan]"))) {
+      var o = oplData(), id = t.getAttribute("data-opl-plan");
+      o.plan[id] = o.plan[id] || {};
+      o.plan[id].ok = !o.plan[id].ok;
+      save(); render(); return;
+    }
+    if ((t = e.target.closest("[data-opl-eind]"))) {
+      var o2 = oplData(), id2 = t.getAttribute("data-opl-eind");
+      o2.eind[id2] = !o2.eind[id2];
+      save(); render(); return;
+    }
+    if ((t = e.target.closest("[data-opl-tab]"))) {
+      state.oplTab = t.getAttribute("data-opl-tab");
+      save(); render(); return;
+    }
+    if ((t = e.target.closest("[data-opl-foto-weg]"))) {
+      oplData().fotos.splice(parseInt(t.getAttribute("data-opl-foto-weg"), 10), 1);
+      save(); render(); return;
+    }
+    if (e.target.closest("#oplSigWis")) { oplData().sig = ""; save(); render(); return; }
+    if (e.target.closest("#oplExpPdf")) { exporteerPdf(); return; }
+    if (e.target.closest("#oplExpJson")) { exporteerJson(); return; }
+  });
+  document.addEventListener("input", function (e) {
+    var el = e.target;
+    if (el.matches && el.matches("[data-opl-note]")) {
+      var o = oplData(), id = el.getAttribute("data-opl-note");
+      o.plan[id] = o.plan[id] || {};
+      o.plan[id].note = el.value;
+      save();
+    } else if (el.id === "oplKlant") { oplData().klant = el.value; save(); }
+    else if (el.id === "oplDatum") { oplData().datum = el.value; save(); }
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "oplFotoInput") return;
+    var files = Array.prototype.slice.call(e.target.files || []);
+    var o = oplData();
+    var ruimte = Math.max(0, 6 - o.fotos.length);
+    files = files.slice(0, ruimte);
+    var left = files.length;
+    if (!left) { if ((e.target.files || []).length) alert("Maximaal 6 foto's per oplevering."); return; }
+    files.forEach(function (f) {
+      verkleinFoto(f, function (d) {
+        if (d) o.fotos.push(d);
+        left--;
+        if (left === 0) { save(); render(); }
+      });
+    });
+  });
+
+
+  /* PDF's worden pas bij een klik als tekstmodules geladen. */
+  var PDF_DEFS = {
+    "werkboekje": {
+        "naam": "Tuinoverkapping-Twente-Werkboekje-A4-4000x3000-rev8c.pdf",
+        "delen": [
+            "pdf-werkboekje-1.js",
+            "pdf-werkboekje-2.js",
+            "pdf-werkboekje-3.js"
+        ],
+        "knop": "btnPdfBoek"
+    },
+    "elektra": {
+        "naam": "Tuinoverkapping-Twente-Elektra-A4-4000x3000-rev8c.pdf",
+        "delen": [
+            "pdf-elektra.js"
+        ],
+        "knop": "btnPdfElek"
+    },
+    "zaaglijst": {
+        "naam": "Zaaglijst-4000x3000-rev8c.pdf",
+        "delen": [
+            "pdf-zaaglijst.js"
+        ],
+        "knop": "btnPdfZaag"
+    }
+};
+  var pdfLoads = {};
+  var pdfUrls = {};
+  function loadPdfPart(name) {
+    if (window.WERKPLAATS_PDF && window.WERKPLAATS_PDF[name]) return Promise.resolve(window.WERKPLAATS_PDF[name]);
+    if (!pdfLoads[name]) {
+      pdfLoads[name] = new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        s.src = name + "?v=werkplaats20261227a";
+        s.async = true;
+        s.onload = function () {
+          s.remove();
+          var data = window.WERKPLAATS_PDF && window.WERKPLAATS_PDF[name];
+          if (data) resolve(data);
+          else { delete pdfLoads[name]; reject(new Error("PDF-module leeg: " + name)); }
+        };
+        s.onerror = function () {
+          s.remove();
+          delete pdfLoads[name];
+          reject(new Error("PDF-module niet geladen: " + name));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return pdfLoads[name];
+  }
+  function getPdfUrl(key) {
+    if (!pdfUrls[key]) {
+      var def = PDF_DEFS[key];
+      pdfUrls[key] = Promise.all(def.delen.map(loadPdfPart)).then(function (chunks) {
+        var bin = atob(chunks.join(""));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var blob = new Blob([bytes], { type: "application/pdf" });
+        var url = URL.createObjectURL(blob);
+        def.delen.forEach(function (name) { delete window.WERKPLAATS_PDF[name]; delete pdfLoads[name]; });
+        return url;
+      }).catch(function (err) {
+        delete pdfUrls[key];
+        throw err;
+      });
+    }
+    return pdfUrls[key];
+  }
+  function openEmbeddedPdf(e, key) {
+    e.preventDefault();
+    var def = PDF_DEFS[key];
+    var btn = $(def.knop);
+    if (btn.getAttribute("aria-busy") === "true") return;
+    btn.setAttribute("aria-busy", "true");
+    getPdfUrl(key).then(function (url) {
+      btn.removeAttribute("aria-busy");
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = def.naam;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }).catch(function (err) {
+      btn.removeAttribute("aria-busy");
+      console.error(err);
+      alert("De PDF kon niet worden geladen. Controleer de verbinding en probeer het opnieuw.");
+    });
+  }
+  Object.keys(PDF_DEFS).forEach(function (key) {
+    var btn = $(PDF_DEFS[key].knop);
+    if (!btn) return;
+    btn.addEventListener("click", function (e) { openEmbeddedPdf(e, key); });
+    btn.addEventListener("auxclick", function (e) { if (e.button === 1) openEmbeddedPdf(e, key); });
+  });
+
+  window.addEventListener("resize", function () { render(); });
 
   render();
 })();

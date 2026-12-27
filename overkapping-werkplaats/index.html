@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=werkplaats20261226d">
+<link rel="stylesheet" href="style.css?v=werkplaats20261227a">
 </head>
 <body>
 <div class="app" id="app">
@@ -25,23 +25,41 @@
         <span>Werkplaats- &amp; Montagegids</span>
       </div>
     </div>
+    <div class="revstamp" id="revStamp" title="Revisie uit de Revit-export">
+      <strong>rev8c</strong> · 27-12-2026 · <span id="revOrder">TT-2026-4X3-REV8C</span>
+    </div>
     <div class="order">
-      <label for="orderSel">Voorbeeldopdracht</label>
+      <label for="orderSel">Order</label>
       <select id="orderSel">
-        <option value="4000x3000">4000 × 3000 mm</option>
-        <option value="5000x3500">5000 × 3500 mm</option>
+        <option value="4000x3000">TT-2026-4X3-REV8C · 4000 × 3000</option>
+        <option value="5000x3500">TT-5000x3500 · 5000 × 3500</option>
       </select>
+      <button type="button" class="tool" id="btnOrderQr" aria-haspopup="dialog">Order-QR</button>
+    </div>
+    <div class="modes" role="group" aria-label="Weergave">
+      <button type="button" class="mode-btn" data-mode="werkplaats" aria-pressed="true">Werkplaats</button>
+      <button type="button" class="mode-btn" data-mode="zaagtafel" aria-pressed="false">Zaagtafel (iPad)</button>
+      <button type="button" class="mode-btn" data-mode="tv" aria-pressed="false">TV-scherm</button>
+      <button type="button" class="mode-btn" data-mode="oplevering" aria-pressed="false">Oplevering</button>
+    </div>
+    <div class="themes" role="group" aria-label="Kleurmodus">
+      <button type="button" class="theme-btn" data-theme="licht" aria-pressed="true">Licht</button>
+      <button type="button" class="theme-btn" data-theme="donker" aria-pressed="false">Donker</button>
+      <button type="button" class="theme-btn" data-theme="contrast" aria-pressed="false">Hoog contrast</button>
     </div>
     <div class="progress-wrap" aria-live="polite">
       <div class="progress-text" id="progressText">0 / 7 stappen afgerond</div>
       <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
     </div>
     <div class="tools">
-      <button type="button" class="tool" id="btnTv" aria-pressed="false">TV-modus</button>
+      <a class="tool pdf-btn" id="btnPdfBoek" href="#" data-pdf="werkboekje">A4-werkboekje (PDF)</a>
+      <a class="tool pdf-btn" id="btnPdfElek" href="#" data-pdf="elektra">Elektra A4 (PDF)</a>
+      <a class="tool pdf-btn" id="btnPdfZaag" href="#" data-pdf="zaaglijst">Zaaglijst (PDF)</a>
       <button type="button" class="tool" id="btnNiels" aria-expanded="false" aria-controls="nielsModal">Overzicht Niels</button>
       <button type="button" class="tool" id="btnPak" aria-expanded="false" aria-controls="pakModal">Paklijst bus</button>
-      <button type="button" class="tool" id="btnPrint">Print A4-boekje</button>
       <button type="button" class="tool" id="btnReset">Reset</button>
+      <button type="button" id="btnTv" hidden aria-pressed="false">TV-modus</button>
+      <button type="button" id="btnPrint" hidden>Print A4-boekje</button>
     </div>
   </header>
 
@@ -52,6 +70,10 @@
     <aside class="side" id="sidePane"></aside>
   </main>
 
+  <section class="mode-view" id="zaagtafelView" hidden aria-label="Zaagtafelmodus"></section>
+  <section class="mode-view" id="tvView" hidden aria-label="TV-weergave"></section>
+  <section class="mode-view" id="opleveringView" hidden aria-label="Oplevering"></section>
+
   <footer class="bottombar">
     <button type="button" class="nav-btn" id="btnPrev">‹ Vorige</button>
     <button type="button" class="done-btn" id="btnDone">Stap afronden ✓</button>
@@ -59,6 +81,18 @@
   </footer>
 </div>
 
+<div class="pak-modal" id="orderQrModal" hidden>
+  <div class="pak-dialog qr-dialog" role="dialog" aria-modal="true" aria-labelledby="orderQrTitle">
+    <header class="pak-head">
+      <div>
+        <h2 id="orderQrTitle">Order-QR</h2>
+        <p id="orderQrSub">Scan om deze order en revisie te openen</p>
+      </div>
+      <button type="button" class="tool pak-close" id="btnOrderQrClose">Sluiten</button>
+    </header>
+    <div class="orderqr-body" id="orderQrBody"></div>
+  </div>
+</div>
 
 <div class="pak-modal" id="pakModal" hidden>
   <div class="pak-dialog" role="dialog" aria-modal="true" aria-labelledby="pakTitle">
@@ -73,7 +107,6 @@
     <div class="pak-body" id="pakBody"></div>
   </div>
 </div>
-
 
 <div class="pak-modal niels-modal" id="nielsModal" hidden>
   <div class="pak-dialog niels-dialog" role="dialog" aria-modal="true" aria-labelledby="nielsTitle">
@@ -96,12 +129,14 @@
 <div class="revit-lightbox" id="revitLightbox" hidden role="dialog" aria-modal="true" aria-label="Revit-tekening vergroot">
   <button type="button" class="revit-lightbox-close" id="btnLightboxClose">Sluiten ✕</button>
   <img id="revitLightboxImg" alt="Revit-tekening">
-  <div class="revit-lightbox-cap">Direct uit Revit-export · tik om te sluiten</div>
+  <div class="revit-lightbox-cap">Direct uit Revit-export rev8c · tik om te sluiten</div>
 </div>
 
-<script src="data.js?v=werkplaats20261226d"></script>
-<script src="revit-drawings.js?v=werkplaats20261226d"></script>
-<script src="app.js?v=werkplaats20261226d"></script>
+<script src="data.js?v=werkplaats20261227a"></script>
+<script src="revit-drawings.js?v=werkplaats20261227a"></script>
+<script src="revit-drawings-1.js?v=werkplaats20261227a"></script>
+<script src="revit-drawings-2.js?v=werkplaats20261227a"></script>
+<script src="app.js?v=werkplaats20261227a"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {
