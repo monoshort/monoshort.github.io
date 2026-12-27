@@ -3,7 +3,7 @@
   "use strict";
 
   var STORE = "tt-werkplaats-proces-v3";
-  var VERSIE = "werkplaats20261227b";
+  var VERSIE = "werkplaats20261227c";
   var LIVE = "https://monoshort.github.io/overkapping-werkplaats/";
 
   var META = window.ORDER_META || { revisie: "rev8c", datum: "27-12-2026", orders: {}, bladen: [] };
@@ -230,10 +230,30 @@
     toast.t = setTimeout(function () { t.hidden = true; }, 3200);
   }
 
+  /* ---------------- zaagwerk of kant-en-klare inkoop ----------------
+     Kant-en-klaar besteld (niet op de zaagtafel):
+     - WSF schroefpalen / schroeffundering (P1..P15)
+     - alle elektraregels (spots, kabels, lasdozen, WCD, schakelaar, wandlamp)
+     - EPDM-onderuitloop HWA
+     - schuifpui-onderdelen met bewerking "Kant-en-klaar" (glas, wielen, eindkapjes, meenemers, borstels, glasdragers)
+     Deponti-rails en -geleiders met "Haaks / haaks" worden wel op lengte gezaagd. */
+  function isInkoop(r) {
+    var g = r[0], o = String(r[1]), bew = String(r[10] || "");
+    if (/schroef/i.test(o) && g === "Fundering") return true;
+    if (/^Elektra/.test(g)) return true;
+    if (g === "HWA" && /uitloop/i.test(o)) return true;
+    if (/kant-en-klaar/i.test(bew)) return true;
+    // voorbeeldorder zonder bewerkingskolom: zelfde kant-en-klare schuifpui-delen op naam
+    if (!bew && g === "Schuifpuien" && /glas \d|loopsysteem|wiel|eindkap|meenemer|borstel|glasdrager|onderprofiel/i.test(o)) return true;
+    return false;
+  }
+  function inkoopIdx() { var out = []; rows().forEach(function (r, i) { if (isInkoop(r)) out.push(i); }); return out; }
+  function zaagIdx() { var out = []; rows().forEach(function (r, i) { if (!isInkoop(r)) out.push(i); }); return out; }
+
   /* ---------------- zaagvolgorde ---------------- */
   function zaagVolgorde() {
     var rs = rows();
-    var idx = rs.map(function (r, i) { return i; });
+    var idx = zaagIdx();
     idx.sort(function (a, b) {
       var ca = ZAAGCATS.map(function (c) { return c.id; }).indexOf(zaagCatVan(rs[a]));
       var cb = ZAAGCATS.map(function (c) { return c.id; }).indexOf(zaagCatVan(rs[b]));
@@ -243,17 +263,80 @@
     });
     return idx;
   }
-  function zaagLijst() {
+  /* Profiel uit de naam (bijv. "Vuren 44x70"), zodat dezelfde balksoort samenkomt,
+     ook als de gemodelleerde dikte iets afwijkt (HSB-A-OND 44x67 = profiel 44x70).
+     Platen, bekleding en glas: werkelijke dikte x breedte. */
+  function profielVan(r) {
+    var naam = String(r[1] || "");
+    var plaat = /^(Bekleding|Dakpakket|Plaatwerk)$/.test(r[0]) || /glas/i.test(naam);
+    var m = naam.match(/^(.*?)(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)/i);
+    if (!plaat && m) {
+      var a = parseFloat(m[2].replace(",", ".")), b = parseFloat(m[3].replace(",", "."));
+      return (m[1].trim() + " " + Math.min(a, b) + "x" + Math.max(a, b)).toLowerCase();
+    }
+    var d = [Number(r[2]) || 0, Number(r[3]) || 0].sort(function (x, y) { return x - y; });
+    var basis = m ? m[1].trim() : naam;
+    return (basis + " " + d[0] + "x" + d[1]).toLowerCase();
+  }
+  function profielLabel(r) {
+    var p = profielVan(r);
+    var m = p.match(/^(.*?)\s(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/);
+    if (!m) return String(r[1]);
+    var naam = m[1].replace(/\s*\(\s*$/, "").trim();
+    if (/^(dakbeschot|dakisolatie|epdm|plafondplaat|sandwichpaneel|osb)/i.test(naam) || /zetwerk|daktrim|profiel \d/i.test(naam)) return String(r[1]);
+    naam = naam.charAt(0).toUpperCase() + naam.slice(1);
+    return naam + " " + m[2].replace(".", ",") + " × " + m[3].replace(".", ",");
+  }
+  function kopmaatVan(r) {
+    var plaat = /^(Bekleding|Dakpakket|Plaatwerk)$/.test(r[0]) || /glas/i.test(String(r[1]));
+    var m = String(r[1] || "").match(/^(.*?)(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)/i);
+    if (!plaat && m && /^(vuren|hardhout|aluminium koker)/i.test(m[1].trim())) {
+      var a = parseFloat(m[2].replace(",", ".")), b = parseFloat(m[3].replace(",", "."));
+      return mm(Math.min(a, b)) + " × " + mm(Math.max(a, b));
+    }
+    return mm(r[2]) + " × " + mm(r[3]);
+  }
+  function groepSleutel(r) {
+    return profielVan(r) + "|" + (Number(r[4]) || 0) + "|" + String(r[10] || "");
+  }
+  /* Samengevoegde zaagregels: zelfde profiel + lengte + bewerking.
+     Sortering: bouwvolgorde, dan profiel, dan lengte aflopend. */
+  function zaagGroepen() {
     var rs = rows();
-    var all = zaagVolgorde();
+    var volg = zaagVolgorde();
+    var map = {}, groepen = [];
+    volg.forEach(function (i) {
+      var k = groepSleutel(rs[i]);
+      if (!map[k]) { map[k] = { key: k, ids: [], cat: zaagCatVan(rs[i]), prof: profielVan(rs[i]), len: Number(rs[i][4]) || 0 }; groepen.push(map[k]); }
+      map[k].ids.push(i);
+    });
+    var catIx = function (c) { return ZAAGCATS.map(function (x) { return x.id; }).indexOf(c); };
+    groepen.sort(function (a, b) {
+      return catIx(a.cat) - catIx(b.cat) || (a.prof < b.prof ? -1 : a.prof > b.prof ? 1 : 0) || b.len - a.len;
+    });
+    return groepen;
+  }
+  function groepAantal(g) { var rs = rows(); return g.ids.reduce(function (a, i) { return a + (Number(rs[i][5]) || 0); }, 0); }
+  function groepOk(g) { return g.ids.every(function (i) { return isChk("z" + i); }); }
+  function groepBladen(g) {
+    var rs = rows(), out = [];
+    g.ids.forEach(function (i) { var b = bladOf(rs[i]); if (out.indexOf(b) < 0) out.push(b); });
+    return out;
+  }
+  function huidigeGroep() {
+    var lijst = zaagLijst();
+    if (!lijst.length) return null;
+    return lijst[Math.min(state.zpos, lijst.length - 1)];
+  }
+  function zaagLijst() {
+    var all = zaagGroepen();
     if (state.zcat === "alle") return all;
-    return all.filter(function (i) { return zaagCatVan(rs[i]) === state.zcat; });
+    return all.filter(function (g) { return g.cat === state.zcat; });
   }
   function zaagKlaar() {
-    var rs = rows(), n = 0;
-    rs.forEach(function (r, i) { if (isChk("z" + i)) n++; });
-    return n;
+    return zaagGroepen().filter(groepOk).length;
   }
+  function zaagTotaal() { return zaagGroepen().length; }
 
   /* ---------------- stapinhoud ---------------- */
   function rijItem(i, prefix) {
@@ -277,6 +360,13 @@
     if (n === 1 || n === 2) {
       LEV.forEach(function (l) {
         items.push({ key: (n === 1 ? "best-" : "gel-") + l.id, lev: l.id, qty: "", label: l.naam, sub: l.wie + " · " + levSamenvatting(l.id), datum: n === 1 });
+      });
+      var ink = inkoopIdx();
+      if (ink.length) items.push({ key: "kop-" + n, kop: true, label: "Kant-en-klare inkoopartikelen · " + ink.length + " regels (niet zagen)" });
+      ink.forEach(function (i) {
+        var it = rijItem(i, n === 1 ? "bink-" : "gink-");
+        it.inkoop = true;
+        items.push(it);
       });
       return items;
     }
@@ -316,12 +406,12 @@
   }
 
   function stapTelling(n) {
-    if (n === 3) return { ok: zaagKlaar(), tot: rows().length };
+    if (n === 3) return { ok: zaagKlaar(), tot: zaagTotaal() };
     if (n === 12) {
       var o = oplData();
       return { ok: EIND.filter(function (p) { return o.eind[p.id]; }).length, tot: EIND.length };
     }
-    var it = stapItems(n);
+    var it = stapItems(n).filter(function (x) { return !x.kop; });
     return { ok: it.filter(function (x) { return isChk(x.key); }).length, tot: it.length };
   }
 
@@ -329,10 +419,11 @@
   function huidigBlad() {
     var st = stepDef();
     if (state.step === 3) {
-      var lijst = zaagLijst();
-      if (!lijst.length) return "W-13";
-      var pos = Math.min(state.zpos, lijst.length - 1);
-      return bladOf(rows()[lijst[pos]]);
+      var g = huidigeGroep();
+      if (!g) return "W-13";
+      var bl = groepBladen(g);
+      if (state.zblad && bl.indexOf(state.zblad) >= 0) return state.zblad;
+      return bl[0];
     }
     var k = K(state.step);
     var b = state.blad[k];
@@ -351,15 +442,21 @@
         });
       });
     }
-    if (selRow !== null && selRow !== undefined && rs[selRow]) {
-      var r = rs[selRow];
-      var zs = zonesVoor(r, blad);
-      zs.forEach(function (z) {
-        h += '<rect class="hl-on" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '" rx="0.6"/>';
+    var selIds = Array.isArray(selRow) ? selRow : (selRow !== null && selRow !== undefined && rs[selRow] ? [selRow] : []);
+    if (selIds.length) {
+      var r = rs[selIds[0]];
+      var gezien = {};
+      selIds.forEach(function (si) {
+        zonesVoor(rs[si], blad).forEach(function (z) {
+          var zk = z.join(",");
+          if (gezien[zk]) return;
+          gezien[zk] = 1;
+          h += '<rect class="hl-on" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '" rx="0.6"/>';
+        });
       });
-      var label = partOf(r) || r[1];
+      var label = selIds.map(function (si) { return partOf(rs[si]); }).filter(Boolean).join(", ") || r[1];
       if (label.length > 36) label = label.slice(0, 34) + "…";
-      var zz = zs[0] || [2, 6, 40, 4];
+      var zz = zonesVoor(r, blad)[0] || [2, 6, 40, 4];
       var ly = Math.max(3.4, zz[1] - 1.0);
       h += '<g class="hl-label"><rect x="' + zz[0] + '" y="' + (ly - 3.2) + '" width="' + Math.min(60, label.length * 1.25 + 2.4) + '" height="4" rx="0.5"/>' +
         '<text x="' + (zz[0] + 0.8) + '" y="' + (ly - 0.3) + '">' + esc(label) + "</text></g>";
@@ -369,9 +466,11 @@
 
   function geselecteerdeRij() {
     if (state.step === 3) {
-      var lijst = zaagLijst();
-      if (!lijst.length) return null;
-      return lijst[Math.min(state.zpos, lijst.length - 1)];
+      var g = huidigeGroep();
+      if (!g) return null;
+      var blad = huidigBlad();
+      var opBlad = g.ids.filter(function (i) { return bladOf(rows()[i]) === blad; });
+      return opBlad.length ? opBlad : g.ids.slice();
     }
     return state.sel;
   }
@@ -388,10 +487,20 @@
         return '<button type="button" role="tab" class="blad-sw-btn' + (b[0] === blad ? " on" : "") + '" data-blad="' + b[0] + '" aria-selected="' + (b[0] === blad) + '"><b>' + b[0] + "</b> " + esc(b[1]) + "</button>";
       }).join("") + "</div>";
     } else if (state.step === 3) {
-      sw = '<div class="blad-sw single"><span class="blad-tag">Blad van deze zaagregel</span></div>';
+      var gg = huidigeGroep();
+      var gb = gg ? groepBladen(gg) : [];
+      if (gb.length > 1) {
+        sw = '<div class="blad-sw" role="tablist" aria-label="Bladen van deze zaagregel">' + gb.map(function (b) {
+          var bm = bladMeta(b);
+          return '<button type="button" role="tab" class="blad-sw-btn' + (b === blad ? " on" : "") + '" data-zblad="' + b + '" aria-selected="' + (b === blad) + '"><b>' + b + "</b> " + esc(bm.naam) + "</button>";
+        }).join("") + "</div>";
+      } else {
+        sw = '<div class="blad-sw single"><span class="blad-tag">Blad van deze zaagregel</span></div>';
+      }
     }
     var info = "Blad " + m.code + " · " + m.naam;
-    if (sel !== null && rs[sel]) info += " · licht op: " + (partOf(rs[sel]) || rs[sel][1]);
+    var selArr = Array.isArray(sel) ? sel : (sel !== null && sel !== undefined && rs[sel] ? [sel] : []);
+    if (selArr.length) info += " · licht op: " + (selArr.map(function (si) { return partOf(rs[si]); }).filter(Boolean).join(", ") || rs[selArr[0]][1]);
     var kop = '<div class="dhead"><h1><span class="stapnr">Stap ' + st.n + " van 12</span> · " + esc(st.titel) + '</h1><div class="bladnaam">' + esc(info) + "</div></div>";
     $("drawPane").innerHTML = kop + sw +
       '<div class="sheet-stage"><div class="sheet-box" id="sheetBox" style="aspect-ratio:' + m.w + " / " + m.h + '">' +
@@ -442,6 +551,7 @@
   }
 
   function itemHtml(it, n) {
+    if (it.kop) return '<div class="lijst-kop">' + esc(it.label) + "</div>";
     var ok = isChk(it.key);
     var selR = state.sel;
     var sel = it.row !== undefined && selR === it.row;
@@ -494,38 +604,45 @@
 
   function zaagPaneel() {
     var rs = rows();
+    if (state.zcat !== "alle" && !zaagLijst().length) { state.zcat = "alle"; state.zpos = 0; }
     var lijst = zaagLijst();
     var pos = Math.min(state.zpos, Math.max(0, lijst.length - 1));
     state.zpos = pos;
-    var pills = '<div class="pills" role="group" aria-label="Categorie in bouwvolgorde"><button type="button" class="pill' + (state.zcat === "alle" ? " on" : "") + '" data-zcat="alle">Alles ' + zaagKlaar() + "/" + rs.length + "</button>";
+    var pills = '<div class="pills" role="group" aria-label="Categorie in bouwvolgorde"><button type="button" class="pill' + (state.zcat === "alle" ? " on" : "") + '" data-zcat="alle">Alles ' + zaagKlaar() + "/" + zaagTotaal() + "</button>";
+    var pn = 0;
     ZAAGCATS.forEach(function (c, k) {
-      var ids = zaagVolgorde().filter(function (i) { return zaagCatVan(rs[i]) === c.id; });
+      var ids = zaagGroepen().filter(function (g) { return g.cat === c.id; });
       if (!ids.length) return;
-      var ok = ids.filter(function (i) { return isChk("z" + i); }).length;
-      pills += '<button type="button" class="pill' + (state.zcat === c.id ? " on" : "") + (ok === ids.length ? " klaar" : "") + '" data-zcat="' + c.id + '"><span class="pn">' + (k + 1) + "</span>" + esc(c.kort) + " " + ok + "/" + ids.length + "</button>";
+      pn++; k = pn;
+      var ok = ids.filter(groepOk).length;
+      pills += '<button type="button" class="pill' + (state.zcat === c.id ? " on" : "") + (ok === ids.length ? " klaar" : "") + '" data-zcat="' + c.id + '"><span class="pn">' + k + "</span>" + esc(c.kort) + " " + ok + "/" + ids.length + "</button>";
     });
     pills += "</div>";
     var kaart = "";
     if (!lijst.length) {
       kaart = '<div class="zaagkaart leeg">Geen zaagregels in deze categorie.</div>';
     } else {
-      var i = lijst[pos];
+      var g = lijst[pos];
+      var i = g.ids[0];
       var r = rs[i];
-      var ok = isChk("z" + i);
-      var cat = ZAAGCATS.filter(function (c) { return c.id === zaagCatVan(r); })[0];
-      var opm = String(r[8] || "").split("|")[0].trim();
+      var ok = groepOk(g);
+      var cat = ZAAGCATS.filter(function (c) { return c.id === g.cat; })[0];
+      var totaal = groepAantal(g);
+      var labels = g.ids.map(function (j) { return '<span class="zk-lbl">' + esc(String(partOf(rs[j]) || rs[j][1]).replace(/\s*\(\d+\)\s*$/, "")) + ' <b>(' + esc(rs[j][5]) + '×)</b></span>'; }).join("");
+      var bladen = groepBladen(g);
+      var kop = g.ids.length > 1 ? "Samengevoegd uit " + g.ids.length + " Revit-regels" : esc(r[0]);
       kaart = '<div class="zaagkaart' + (ok ? " ok" : "") + '">' +
-        '<div class="zk-top"><span class="zk-cat">' + esc(cat ? cat.naam : "") + (cat && cat.naam !== r[0] ? " · " + esc(r[0]) : "") + '</span><span class="zk-pos">regel ' + (pos + 1) + " van " + lijst.length + "</span></div>" +
-        '<div class="zk-pid">' + esc(partOf(r)) + "</div>" +
-        '<div class="zk-naam">' + esc(r[1]) + "</div>" +
-        '<div class="zk-maten"><div><small>Zaagmaat</small><b>' + mm(r[4]) + ' mm</b></div><div><small>Aantal</small><b>' + esc(r[5]) + '×</b></div><div><small>D × B</small><b>' + mm(r[2]) + " × " + mm(r[3]) + "</b></div></div>" +
-        '<div class="zk-extra"><span>' + esc(r[10] || "") + "</span><span>Blad " + esc(bladOf(r)) + "</span><span>" + esc(r[11] || "") + "</span></div>" +
-        (opm ? '<div class="zk-opm">' + esc(opm) + "</div>" : "") +
-        '<button type="button" class="zk-vink' + (ok ? " ok" : "") + '" data-zk="' + i + '" aria-pressed="' + ok + '"><span class="vink groot">' + (ok ? "✓" : "") + "</span>" + (ok ? "Gezaagd &amp; gelabeld" : "Afvinken: gezaagd &amp; gelabeld") + "</button>" +
-        '<div class="zk-nav"><button type="button" class="pg" data-zdir="-1"' + (pos <= 0 ? " disabled" : "") + ' aria-label="Vorige regel">‹ <span class="zl">Vorige regel</span></button><span>' + zaagKlaar() + " / " + rs.length + ' gezaagd</span><button type="button" class="pg" data-zdir="1"' + (pos >= lijst.length - 1 ? " disabled" : "") + ' aria-label="Volgende regel"><span class="zl">Volgende regel</span> ›</button></div>' +
+        '<div class="zk-top"><span class="zk-cat">' + esc(cat ? cat.naam : "") + " · " + kop + '</span><span class="zk-pos">regel ' + (pos + 1) + " van " + lijst.length + "</span></div>" +
+        '<div class="zk-pid">' + esc(profielLabel(r)) + "</div>" +
+        (g.ids.length > 1 ? "" : '<div class="zk-naam">' + esc(r[1]) + "</div>") +
+        '<div class="zk-maten"><div><small>Zaagmaat</small><b>' + mm(r[4]) + ' mm</b></div><div><small>Totaal aantal</small><b>' + totaal + '×</b></div><div><small>Kopmaat D × B</small><b>' + kopmaatVan(r) + "</b></div></div>" +
+        '<div class="zk-labels"><small>Labels op de stukken</small><div class="zk-lbls">' + labels + "</div></div>" +
+        '<div class="zk-extra"><span>' + esc(r[10] || "") + "</span><span>Blad " + esc(bladen.join(", ")) + "</span><span>" + esc(r[11] || "") + "</span></div>" +
+        '<button type="button" class="zk-vink' + (ok ? " ok" : "") + '" data-zk="' + pos + '" aria-pressed="' + ok + '"><span class="vink groot">' + (ok ? "✓" : "") + "</span>" + (ok ? "Gezaagd &amp; gelabeld" : "Afvinken: gezaagd &amp; gelabeld") + "</button>" +
+        '<div class="zk-nav"><button type="button" class="pg" data-zdir="-1"' + (pos <= 0 ? " disabled" : "") + ' aria-label="Vorige regel">‹ <span class="zl">Vorige regel</span></button><span>' + zaagKlaar() + " / " + zaagTotaal() + ' zaagregels klaar</span><button type="button" class="pg" data-zdir="1"' + (pos >= lijst.length - 1 ? " disabled" : "") + ' aria-label="Volgende regel"><span class="zl">Volgende regel</span> ›</button></div>' +
         "</div>";
     }
-    return '<div class="side-head"><h2>Zaagtafel · in bouwvolgorde</h2><span class="tel">' + zaagKlaar() + " / " + rs.length + "</span></div>" + pills + kaart;
+    return '<div class="side-head"><h2>Zaagtafel · in bouwvolgorde</h2><span class="tel">' + zaagKlaar() + " / " + zaagTotaal() + "</span></div>" + pills + kaart;
   }
 
   /* oplevering */
@@ -1035,6 +1152,8 @@
   });
 
   $("drawPane").addEventListener("click", function (e) {
+    var zb = e.target.closest("[data-zblad]");
+    if (zb) { state.zblad = zb.getAttribute("data-zblad"); render(); return; }
     var b = e.target.closest("[data-blad]");
     if (b) { state.blad[K(state.step)] = b.getAttribute("data-blad"); state.sel = null; save(); render(); return; }
     var z = e.target.closest("[data-zone]");
@@ -1091,21 +1210,25 @@
       renderSide(); return;
     }
     if ((t = e.target.closest("[data-zcat]"))) {
-      state.zcat = t.getAttribute("data-zcat"); state.zpos = 0; save(); render(); return;
+      state.zcat = t.getAttribute("data-zcat"); state.zpos = 0; state.zblad = null; save(); render(); return;
     }
     if ((t = e.target.closest("[data-zdir]"))) {
       var lijst = zaagLijst();
       state.zpos = Math.min(lijst.length - 1, Math.max(0, state.zpos + parseInt(t.getAttribute("data-zdir"), 10)));
+      state.zblad = null;
       save(); render(); return;
     }
     if ((t = e.target.closest("[data-zk]"))) {
-      var zi = t.getAttribute("data-zk");
-      setChk("z" + zi, !isChk("z" + zi));
-      // ga automatisch naar de volgende open regel
-      if (isChk("z" + zi)) {
-        var L = zaagLijst();
-        for (var q = state.zpos + 1; q < L.length; q++) if (!isChk("z" + L[q])) { state.zpos = q; break; }
+      var LG = zaagLijst();
+      var gp = LG[parseInt(t.getAttribute("data-zk"), 10)];
+      if (!gp) return;
+      var nieuw = !groepOk(gp);
+      gp.ids.forEach(function (j) { setChk("z" + j, nieuw); });
+      // ga automatisch naar de volgende open zaagregel
+      if (nieuw) {
+        for (var q = state.zpos + 1; q < LG.length; q++) if (!groepOk(LG[q])) { state.zpos = q; break; }
       }
+      state.zblad = null;
       save(); render(); return;
     }
     if ((t = e.target.closest("[data-opltab]"))) { state.oplTab = t.getAttribute("data-opltab"); save(); renderSide(); return; }
