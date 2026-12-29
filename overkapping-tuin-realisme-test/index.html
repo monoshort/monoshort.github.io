@@ -16,9 +16,10 @@
   var cache=Object.create(null);
   function dec(t){var s=atob(t.replace(/\s+/g,'')),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b;}
   var of=window.fetch.bind(window);
-  function bytes(url){
+  function bytes(inputUrl){
+    var u=new URL(inputUrl,location.href);
+    var url=u.pathname;
     if(cache[url])return cache[url];
-    var u=new URL(url,location.href);
     cache[url]=of(u.pathname+'.b64').then(function(r){if(r.ok)return r.text().then(function(t){return dec(t).buffer;});return of(url).then(function(r2){if(!r2.ok)throw new Error('asset '+url);return r2.arrayBuffer();});});
     return cache[url];
   }
@@ -37,13 +38,23 @@
   function fonts(){ if(!window.FontFace)return; [400,500,600,700,800].forEach(function(w){
     bytes(new URL('../overkapping-tuin-kopie/fonts/outfit-latin-'+w+'-normal.woff2',location.href).href).then(function(buf){var f=new FontFace('Outfit',buf,{weight:String(w),style:'normal'});return f.load().then(function(ff){document.fonts.add(ff);});}).catch(function(){});
   }); }
+  // Start garden downloads in parallel with the main application bundle.
+  (function(){
+    var base='../overkapping-tuin-kopie/garden3d/';
+    var mobile=matchMedia('(max-width: 820px)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    var rs=mobile?'512':'1k';
+    var list=['sky.jpg','env.jpg','grass.jpg','bark.jpg','brick.jpg','fence.jpg','leaf_chestnut.png','leaf_broad.png','leaf_hedge.png','leaf_thuja.png',
+      'real/lawn_grass004_albedo_'+rs+'.webp','real/lawn_leafygrass_albedo_'+rs+'.webp','real/macro_variation_512.webp',
+      'real/brick_red_brick4_albedo_1k.webp','real/brick_red_brick4_normal_1k.webp','real/roof_tiles_clay_red_02_albedo_1k.webp','real/roof_tiles_clay_red_02_normal_1k.webp','real/hedge_leaf_seamless_512.webp'];
+    list.forEach(function(f){bytes(new URL(base+f,location.href).href).catch(function(){});});
+  })();
   fonts();
   window.addEventListener('load',function(){
     if(!('serviceWorker' in navigator))return;
     try{ navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(function(){}); }catch(e){}
   });
 })();</script>
-  <script type="module" crossorigin src="./assets/index-Cf7PWQEe.js"></script>
+  <script type="module" crossorigin src="./assets/index-D7kw33Op.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-CxD5YYms.css">
 </head>
 <body>
