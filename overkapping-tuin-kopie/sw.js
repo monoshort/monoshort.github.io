@@ -1,5 +1,5 @@
 // LOG-151: optionele achtergrond-cache voor snelle herhaalbezoeken. Blokkeert niets: de pagina laadt altijd direct.
-const CACHE='tuin-kopie-20270101c';
+const CACHE='tuin-kopie-20270101d';
 const MIME={webp:'image/webp',woff2:'font/woff2',woff:'font/woff',glb:'model/gltf-binary',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif'};
 const SCOPE=new URL('./',self.location).pathname;
 self.addEventListener('install',e=>self.skipWaiting());
