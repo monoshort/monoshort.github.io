@@ -1,0 +1,18 @@
+{
+  "name": "Tuinoverkapping Twente Werkplaatsgids",
+  "short_name": "Werkplaatsgids",
+  "start_url": "./index.html?v=werkplaats20261227c",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1e3d2f",
+  "theme_color": "#1e3d2f",
+  "lang": "nl",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

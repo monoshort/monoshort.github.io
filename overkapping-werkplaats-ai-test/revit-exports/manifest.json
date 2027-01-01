@@ -1,0 +1,240 @@
+{
+  "4000x3000": {
+    "doorsnedeDwars": {
+      "bron": "png/12-doorsnede-AA.png",
+      "src": [
+        2200,
+        2041
+      ],
+      "px": [
+        2000,
+        1721
+      ],
+      "bytes": 74784,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "doorsnedeLangs": {
+      "bron": "png/12b-doorsnede-BB.png",
+      "src": [
+        2200,
+        1300
+      ],
+      "px": [
+        2000,
+        1065
+      ],
+      "bytes": 38718,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "fundering": {
+      "bron": "png/04-fundering-P1-P9.png",
+      "src": [
+        2200,
+        778
+      ],
+      "px": [
+        1043,
+        712
+      ],
+      "bytes": 78548,
+      "bewerking": "witruimte rondom weggesneden; caption wrapped into 2 lines"
+    },
+    "wanden": {
+      "bron": "png/17a-hsb-wand-back.png",
+      "src": [
+        2200,
+        1060
+      ],
+      "px": [
+        1561,
+        1043
+      ],
+      "bytes": 53154,
+      "bewerking": "witruimte rondom weggesneden; caption wrapped into 3 lines"
+    },
+    "schuifpui": {
+      "bron": "png/13-gevel-voor.png",
+      "src": [
+        2200,
+        1511
+      ],
+      "px": [
+        1983,
+        1482
+      ],
+      "bytes": 41042,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "schuifpuiDetail": {
+      "bron": "png/11b-detail-07-schuifpui-onderrail.png",
+      "src": [
+        2200,
+        1255
+      ],
+      "px": [
+        2000,
+        1173
+      ],
+      "bytes": 37398,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "dak": {
+      "bron": "png/05-balklaag-afschot.png",
+      "src": [
+        2200,
+        816
+      ],
+      "px": [
+        930,
+        788
+      ],
+      "bytes": 57904,
+      "bewerking": "witruimte rondom weggesneden; caption wrapped into 3 lines"
+    },
+    "samenbouwen": {
+      "bron": "png/13-gevel-voor.png",
+      "src": [
+        2200,
+        1511
+      ],
+      "px": [
+        1983,
+        1482
+      ],
+      "bytes": 41042,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "elektra": {
+      "bron": "png/06-elektratekening.png",
+      "src": [
+        2200,
+        1312
+      ],
+      "px": [
+        1513,
+        1301
+      ],
+      "bytes": 141500,
+      "bewerking": "witruimte rondom weggesneden; caption wrapped into 7 lines"
+    }
+  },
+  "5000x3500": {
+    "doorsnedeDwars": {
+      "bron": "png/12-doorsnede-AA.png",
+      "src": [
+        2200,
+        1874
+      ],
+      "px": [
+        2000,
+        1593
+      ],
+      "bytes": 67518,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "doorsnedeLangs": {
+      "bron": "png/12b-doorsnede-BB.png",
+      "src": [
+        2200,
+        1165
+      ],
+      "px": [
+        2000,
+        957
+      ],
+      "bytes": 29328,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "fundering": {
+      "bron": "png/04-fundering-P1-P9.png",
+      "src": [
+        2200,
+        862
+      ],
+      "px": [
+        1217,
+        796
+      ],
+      "bytes": 76726,
+      "bewerking": "witruimte rondom weggesneden; caption wrapped into 2 lines"
+    },
+    "wanden": {
+      "bron": "png/17a-hsb-wand-back.png",
+      "src": [
+        2200,
+        1054
+      ],
+      "px": [
+        2000,
+        981
+      ],
+      "bytes": 60074,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "schuifpui": {
+      "bron": "png/13-gevel-voor.png",
+      "src": [
+        2200,
+        1318
+      ],
+      "px": [
+        2000,
+        1284
+      ],
+      "bytes": 32120,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "schuifpuiDetail": {
+      "bron": "png/11b-detail-07-schuifpui-onderrail.png",
+      "src": [
+        2200,
+        1255
+      ],
+      "px": [
+        2000,
+        1173
+      ],
+      "bytes": 38794,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "dak": {
+      "bron": "png/05-balklaag-afschot.png",
+      "src": [
+        2200,
+        900
+      ],
+      "px": [
+        1098,
+        845
+      ],
+      "bytes": 62118,
+      "bewerking": "witruimte rondom weggesneden; caption wrapped into 2 lines"
+    },
+    "samenbouwen": {
+      "bron": "png/13-gevel-voor.png",
+      "src": [
+        2200,
+        1318
+      ],
+      "px": [
+        2000,
+        1284
+      ],
+      "bytes": 32120,
+      "bewerking": "witruimte rondom weggesneden"
+    },
+    "elektra": {
+      "bron": "png/06-elektratekening.png",
+      "src": [
+        2200,
+        1447
+      ],
+      "px": [
+        1784,
+        1395
+      ],
+      "bytes": 153784,
+      "bewerking": "witruimte rondom weggesneden; caption wrapped into 6 lines"
+    }
+  }
+}
