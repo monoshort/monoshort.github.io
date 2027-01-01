@@ -2,9 +2,9 @@
 (function () {
   "use strict";
 
-  var STORE = "tt-werkplaats-proces-v3";
-  var VERSIE = "werkplaats20261227c";
-  var LIVE = "https://monoshort.github.io/overkapping-werkplaats/";
+  var STORE = "tt-werkplaats-ai-test-proces-v3";
+  var VERSIE = "aitest20270101b";
+  var LIVE = "https://monoshort.github.io/overkapping-werkplaats-ai-test/";
 
   var META = window.ORDER_META || { revisie: "rev8c", datum: "27-12-2026", orders: {}, bladen: [] };
   var ORDERS = {

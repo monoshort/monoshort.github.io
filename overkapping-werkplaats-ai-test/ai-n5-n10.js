@@ -1,3 +1,248 @@
+/* Past inhoud zonder scrollen op het scherm: zo nodig verdeeld over pagina's met Vorige/Volgende. */
+(function () {
+  if (window.__fitPagerInit) return;
+  window.__fitPagerInit = true;
+  var style = document.createElement('style');
+  style.textContent =
+    '.fit-off{display:none!important}' +
+    '.fit-nav{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:4px 12px;border-top:1px solid #e4dcd2;background:#faf8f4;font:600 12px/1.2 Outfit,system-ui,sans-serif;color:#14332c}' +
+    '.fit-nav[hidden]{display:none!important}' +
+    '.fit-nav button{height:30px;min-width:76px;padding:0 12px;border:1px solid #c9d5d0;border-radius:8px;background:#fff;color:#004d3f;font:600 12px/1 Outfit,system-ui,sans-serif;cursor:pointer}' +
+    '.fit-nav button.fit-next{background:#004d3f;border-color:#004d3f;color:#fff}' +
+    '.fit-nav button:disabled{visibility:hidden}' +
+    '.fit-active>.ai-body,.fit-active>.ai-wp-body{flex:1 1 0!important}' +
+    '.ai-dialog.fit-active,.ai-wp-dlg.fit-active{height:calc(100dvh - 16px)!important;height:calc(100vh - 16px)!important}' +
+    '.fit-active>.ai-body,.fit-active>.ai-wp-body,#panel-scroll.fit-paged{overflow:hidden!important}';
+  document.head.appendChild(style);
+
+  var WRAP = '.ai-grid2,.ai-ctrl,.ai-parsed-list,.ai-chips,.ai-qa-log,.ai-wp-grid,.panel-body,#panel-more,#live-summary,.render-cta,.cta-row,.niels-block,.revit-ready,.ai-row,.ai-wp-row';
+  var ATOM = '.ai-canvas-wrap,.ai-field,.ai-parsed-item,.ai-wp-crop,form,button,input,select,textarea,canvas,svg,img,video,label,summary,h1,h2,h3,h4,p,pre,.niels-row,.size-param,.choice-grid,.seg,.panel-head';
+
+  function install(container, parent, getKey) {
+    if (!container || container.__fit) return container && container.__fit;
+    var nav = document.createElement('nav');
+    nav.className = 'fit-nav';
+    nav.hidden = true;
+    nav.setAttribute('aria-label', 'Pagina’s');
+    nav.innerHTML = '<button type="button" class="fit-prev">Vorige</button><span class="fit-count" aria-live="polite"></span><button type="button" class="fit-next">Volgende</button>';
+    parent.insertBefore(nav, container.nextSibling);
+    var prev = nav.querySelector('.fit-prev'), next = nav.querySelector('.fit-next'), count = nav.querySelector('.fit-count');
+    var pages = [], units = [], groups = [], page = 0, timer = 0, lastKey = '', busy = false, firstNode = null;
+
+    function visible() { return !!container.getClientRects().length; }
+    function isOff(e) {
+      if (e.hidden) return true;
+      if (e.classList.contains('skip')) return true;
+      if (e.classList.contains('fit-off')) return false;
+      return getComputedStyle(e).display === 'none';
+    }
+    function clear() {
+      container.querySelectorAll('.fit-off').forEach(function (e) { e.classList.remove('fit-off'); });
+      container.classList.remove('fit-paged');
+      parent.classList.remove('fit-active');
+      nav.hidden = true;
+      container.scrollTop = 0;
+    }
+    function overflows() {
+      var cr = container.getBoundingClientRect();
+      if (container.scrollHeight - container.clientHeight > 1 || container.scrollWidth - container.clientWidth > 1) return true;
+      // Some children can overflow without increasing the scroll size when the parent clips.
+      var pad = parseFloat(getComputedStyle(container).paddingBottom) || 0;
+      var kids = container.children;
+      for (var i = 0; i < kids.length; i++) {
+        var k = kids[i];
+        if (k.classList.contains('fit-off') || !k.getClientRects().length) continue;
+        var r = k.getBoundingClientRect();
+        if (r.bottom > cr.bottom + 1 || r.right > cr.right + 1 || r.left < cr.left - 1) return true;
+        if (k.clientHeight && k.scrollHeight - k.clientHeight > 1 && !/^(TEXTAREA|INPUT|SELECT)$/.test(k.tagName)) {
+          var ov = getComputedStyle(k).overflowY;
+          if (ov === 'auto' || ov === 'scroll' || ov === 'hidden' || ov === 'clip') {
+            // Ignore purely decorative clipped crop containers only if nothing inside is interactive.
+            if (!k.querySelector('.ai-wp-crop') && !k.classList.contains('ai-wp-crop')) {
+               if (internalBad(k)) return true;
+            } else if (internalBad(k)) return true;
+          }
+        }
+      }
+      return false;
+    }
+    function internalBad(root) {
+      if (root.classList.contains('ai-wp-crop')) return false;
+      var list = [root].concat(Array.prototype.slice.call(root.querySelectorAll('div,ul,ol,section,aside,details,table,tbody')));
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (!e.clientHeight || e.classList.contains('ai-wp-crop') || e.classList.contains('ai-canvas-wrap')) continue;
+        var s = getComputedStyle(e);
+        if (e.closest('.fit-off')) continue;
+        if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && e.scrollHeight - e.clientHeight > 1) return true;
+      }
+      return false;
+    }
+    function splittable(e, avail) {
+      if (e.matches(ATOM)) return false;
+      if (!e.children.length) return false;
+      if (e.matches(WRAP) || e.matches('ul,ol,table,tbody,thead')) {
+        // Keep small button rows together.
+        if (e.matches('.ai-row,.ai-wp-row') && e.getBoundingClientRect().height <= Math.min(110, avail * .6)) return false;
+        return true;
+      }
+      if (e.tagName === 'DETAILS') return e.open;
+      var h = e.getBoundingClientRect().height;
+      if (e.tagName === 'DIV' && !e.className && !e.id) {
+        if (e.querySelector('.ai-canvas-wrap,.ai-wp-crop') || e.children.length > 1) return true;
+      }
+      if (e.tagName === 'SECTION' || e.tagName === 'ASIDE') return true;
+      return h > avail;
+    }
+    function collect(e, avail) {
+      Array.prototype.forEach.call(e.children, function (c) {
+        if (c === nav || isOff(c)) return;
+        if (e.tagName === 'DETAILS' && !e.open && c.tagName !== 'SUMMARY') return;
+        if (splittable(c, avail)) {
+          var before = units.length;
+          collect(c, avail);
+          groups.push({ el: c, start: before, end: units.length });
+        } else units.push(c);
+      });
+    }
+    function show(list) {
+      var set = new Set(list);
+      units.forEach(function (u, i) { u.classList.toggle('fit-off', !set.has(i)); });
+      // Hide empty wrappers; process deeper groups are irrelevant because each group is based on its unit range.
+      groups.forEach(function (g) {
+        var any = false;
+        for (var i = g.start; i < g.end; i++) if (set.has(i)) { any = true; break; }
+        g.el.classList.toggle('fit-off', !any);
+      });
+      container.scrollTop = 0;
+    }
+    function range(a, b) { var r = []; for (var i = a; i < b; i++) r.push(i); return r; }
+    function render() {
+      if (pages.length > 1) {
+        page = Math.max(0, Math.min(page, pages.length - 1));
+        show(pages[page]);
+        prev.disabled = page === 0;
+        next.disabled = page === pages.length - 1;
+        count.textContent = (page + 1) + ' / ' + pages.length;
+        prev.setAttribute('aria-label', 'Vorige pagina');
+        next.setAttribute('aria-label', 'Volgende pagina');
+      }
+      obs.takeRecords();
+    }
+    function layout() {
+      timer = 0;
+      if (!visible() || busy) return;
+      busy = true;
+      obs.disconnect();
+      try {
+        var key = getKey ? getKey() : '';
+        if (key !== lastKey) { page = 0; lastKey = key; }
+        firstNode = container.firstElementChild;
+        clear();
+        pages = []; units = []; groups = [];
+        if (!overflows()) return;
+
+        parent.classList.add('fit-active');
+        container.classList.add('fit-paged');
+        nav.hidden = false;
+        var avail = Math.max(100, container.clientHeight - 16);
+        collect(container, avail);
+        if (units.length < 2) { clear(); return; }
+
+        var start = 0;
+        while (start < units.length) {
+          show(range(start, start + 1));
+          var lo = start + 1;
+          // Test all remaining first; often the last page fits immediately.
+          if (start + 1 < units.length) {
+            show(range(start, units.length));
+            if (!overflows()) { pages.push(range(start, units.length)); break; }
+            var hi = units.length;
+            while (hi - lo > 1) {
+              var mid = Math.floor((lo + hi) / 2);
+              show(range(start, mid));
+              if (overflows()) hi = mid; else lo = mid;
+            }
+          }
+          // Avoid ending a page with a heading.
+          if (lo < units.length && lo - start > 1 && /^(H1|H2|H3|H4|STRONG|SUMMARY)$/.test(units[lo - 1].tagName) && units[lo - 1].tagName !== 'SUMMARY') lo--;
+          pages.push(range(start, lo));
+          start = lo;
+        }
+        if (pages.length <= 1) {
+          // Keep pagination controls hidden if everything actually fits on one page.
+          pages = [];
+          clear();
+          return;
+        }
+        render();
+      } finally {
+        busy = false;
+        observe();
+      }
+    }
+    function schedule() {
+      if (busy) return;
+      if (!timer) timer = setTimeout(layout, 80);
+    }
+    var obs = new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (r.type === 'attributes' && r.attributeName === 'class') {
+          var now = (r.target.getAttribute('class') || '').replace(/\bfit-(off|paged)\b/g, '').replace(/\s+/g, ' ').trim();
+          var old = (r.oldValue || '').replace(/\bfit-(off|paged)\b/g, '').replace(/\s+/g, ' ').trim();
+          if (now === old) continue;
+        }
+        if (r.type === 'attributes' && r.attributeName === 'src') continue;
+        schedule();
+        break;
+      }
+    });
+    function observe() {
+      obs.observe(container, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['style', 'hidden', 'open', 'class'] });
+    }
+    prev.addEventListener('click', function () { if (page > 0) { page--; render(); } });
+    next.addEventListener('click', function () { if (page < pages.length - 1) { page++; render(); } });
+    container.addEventListener('toggle', function (e) {
+      var d = e.target;
+      if (d && d.tagName === 'DETAILS') {
+        setTimeout(function () {
+          layout();
+          if (pages.length) {
+            var sum = d.querySelector('summary');
+            for (var p = 0; p < pages.length; p++) {
+              if (pages[p].some(function (i) { return units[i] === d || units[i] === sum; })) { page = p; render(); break; }
+            }
+          }
+        }, 0);
+      }
+    }, true);
+    var lastSize = '';
+    var ro = new ResizeObserver(function () {
+      var p = parent.getBoundingClientRect();
+      var s = Math.round(p.width) + 'x' + Math.round(window.innerWidth) + 'x' + Math.round(window.innerHeight);
+      if (s !== lastSize) { lastSize = s; schedule(); }
+    });
+    ro.observe(parent);
+    window.addEventListener('resize', schedule);
+    container.addEventListener('load', schedule, true);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+    var api = {
+      layout: layout,
+      schedule: schedule,
+      reset: function () { page = 0; schedule(); },
+      last: function () { layout(); if (pages.length) { page = pages.length - 1; render(); } },
+      pages: function () { return pages.length; },
+      page: function () { return page; }
+    };
+    container.__fit = api;
+    observe();
+    schedule();
+    return api;
+  }
+  window.fitPager = install;
+})();
+
 /* Ronde 4 AI-testversie: N5 (A4-boekje vs zaaglijst controle) & N10 (Revit 2027 Autodesk Assistant controlekaart) */
 (function () {
   "use strict";
@@ -142,6 +387,7 @@
       ".ai-wp-b.pri{background:#1e3d2f;border-color:#1e3d2f;color:#fff}",
       ".ai-wp-pre{margin:5px 0 0;padding:7px 9px;background:#f3f1ec;border-radius:7px;font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word}"
     ].join("");
+    css += "\n.ai-wp-modal{padding:8px}\n.ai-wp-dlg{width:min(1100px,100%);max-height:calc(100vh - 16px)}\n.ai-wp-body,.ai-wp-tabs{overflow:hidden}\n.ai-wp-body>*{flex-shrink:0;min-width:0}\n.ai-wp-grid>*{min-width:0}\n.ai-wp-crop{aspect-ratio:auto;height:330px;display:flex;align-items:center;justify-content:center}\n.ai-wp-crop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}\n.ai-wp-crop svg{display:none}\n.ai-wp-b{white-space:normal;height:auto;min-height:30px;padding-top:4px;padding-bottom:4px;max-width:100%}\n#n5SheetSel{max-width:100%}\n.ai-wp-card{overflow-wrap:anywhere}\n@media(max-height:650px){.ai-wp-crop{height:250px}}\n@media(max-width:600px){\n .ai-wp-crop{height:240px}\n .ai-wp-head{padding:7px 10px}\n .ai-wp-head h2{font-size:14px}\n .ai-wp-body{padding:8px 10px;gap:6px}\n .ai-wp-tabs{padding:4px 6px 0}\n .topbar{gap:5px}\n .topbar .brand{min-width:0;flex:1 1 auto}\n .topbar .brand-text strong{white-space:normal;font-size:12px;line-height:1.15}\n .topbar .brand-sub{display:none}\n .top-right{gap:4px}\n .top-right .order-chip{display:none}\n .ai-wp-btn{height:30px;padding:0 7px;font-size:11.5px}\n}\n";
     var st = document.createElement("style");
     st.textContent = css;
     document.head.appendChild(st);
@@ -156,7 +402,7 @@
     btn.type = "button";
     btn.className = "ai-wp-btn";
     btn.id = "btnAiCheck";
-    btn.textContent = "AI-controle (N5/N10)";
+    btn.textContent = "AI-controle";
     topRight.insertBefore(btn, topRight.firstChild);
 
     var modal = document.createElement("div");
@@ -209,12 +455,12 @@
           return '<option value="' + s + '"' + (s === activeSheet ? " selected" : "") + '>' + s + ' (' + cnt + ' zaagregels)</option>';
         }).join("") +
         '</select><button type="button" class="ai-wp-b" id="n5ZoomBtn">' + (zoomed ? "Uitzoomen" : "Zoom op uitsnede") + '</button></div>' +
-        '<div class="ai-wp-crop"><img id="n5SheetImg" src="' + ((window.REVIT_DRAWINGS && window.REVIT_DRAWINGS[activeSheet]) || ('tekeningen/' + activeSheet + '.png')) + '" alt="Uitsnede blad ' + activeSheet + '" style="transform:' + (zoomed ? "scale(2.1)" : "scale(1)") + '"></div>' +
+        '<div class="ai-wp-crop"><img id="n5SheetImg" src="' + ((window.REVIT_SHEETS && window.REVIT_SHEETS['tekeningen/' + activeSheet + '.png']) || ('tekeningen/' + activeSheet + '.png')) + '" alt="Uitsnede blad ' + activeSheet + '" style="transform:' + (zoomed ? "scale(2.1)" : "scale(1)") + '"></div>' +
         '<div class="ai-wp-card"><strong>Gekoppelde zaagregels op ' + activeSheet + ' (' + sheetRows.length + '):</strong>' +
         (sheetRows.length
-          ? '<ul style="margin:5px 0 0 16px;padding:0">' + sheetRows.slice(0, 8).map(function (r) {
+          ? '<ul style="margin:5px 0 0 16px;padding:0">' + sheetRows.map(function (r) {
               return '<li>' + esc(r.onderdeel) + ' · <b>' + r.aantal + '×</b> ' + (r.lengte ? r.lengte + ' mm' : '') + ' (' + esc(r.materiaal) + ')</li>';
-            }).join("") + (sheetRows.length > 8 ? '<li>… en nog ' + (sheetRows.length - 8) + ' regels</li>' : '') + '</ul>'
+            }).join("")  + '</ul>'
           : '<p style="margin:4px 0 0;color:#4a5d55">Geen directe zaagregels op dit blad — controleer labels en kaders visueel.</p>') +
         '</div>' +
         '</div>' +
@@ -286,6 +532,11 @@
       t.addEventListener("click", function () { openTab(t.getAttribute("data-wtab")); });
     });
     window.__wpAi = { openTab: openTab };
+    window.fitPager(document.getElementById("aiWpBody"), modal.querySelector(".ai-wp-dlg"), function () {
+      var t = modal.querySelector(".ai-wp-tab.on");
+      return (modal.hidden ? "closed" : "open") + (t ? t.getAttribute("data-wtab") : "");
+    });
+
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
