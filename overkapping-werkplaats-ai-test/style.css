@@ -692,3 +692,13 @@ body.stap-oplever .opl-sig { flex: 1 1 0; min-height: 30px; }
  body.stap-zaag .side-head h2 { flex:1 1 auto; width:auto; font-size:13px; white-space:normal; }
  body:not(.stap-inkoop):not(.stap-oplever):not(.stap-zaag) .side-head { justify-content:space-between; }
 }
+
+.zr-ids { display:block; -webkit-line-clamp:unset; overflow:visible; white-space:normal; overflow-wrap:anywhere; }
+.zr-bew { white-space:normal; overflow:visible; text-overflow:clip; }
+@media (min-width:1101px) {
+ .zkop, .zrow { grid-template-columns:58px minmax(0,1fr) 66px 62px; gap:8px; }
+}
+
+@media (min-width:701px) and (max-width:1100px) {
+ .zkop,.zrow { grid-template-columns:48px minmax(0,1fr) 58px 50px; gap:5px; }
+}

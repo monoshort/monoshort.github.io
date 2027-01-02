@@ -950,18 +950,33 @@
     sizes = sizes.filter(function (v, i) { return i === 0 || v < base; });
     if (past() && !horiz) return;
     var w = notes.clientWidth;
-    var cols = horiz ? [1, 2, 3, 4] : [1];
-    cols = cols.filter(function (n) { return n === 1 || w / n >= 150; });
-    for (var si = 0; si < sizes.length; si++) {
-      notes.style.fontSize = sizes[si] + "px";
+    var cols = [1];
+    if (horiz) {
+      var voorkeur = w >= 1050 ? 3 : w >= 430 ? 2 : 1;
+      cols = [voorkeur, 3, 4, 2, 1].filter(function (n, i, ar) { return ar.indexOf(n) === i; });
+      cols = cols.filter(function (n) { return n === 1 || w / n >= 150; });
+    }
+    function zet(n, size) {
+      notes.style.fontSize = size + "px";
       notes.style.lineHeight = "1.25";
-      for (var ci = 0; ci < cols.length; ci++) {
-        p.style.display = "grid";
-        p.style.gridTemplateColumns = "repeat(" + cols[ci] + ", minmax(0,1fr))";
-        p.style.gap = "2px 14px";
-        p.style.gridAutoRows = "max-content";
-        p.style.flex = "none";
-        p.style.flexDirection = "";
+      p.style.display = "grid";
+      p.style.gridTemplateColumns = "repeat(" + n + ", minmax(0,1fr))";
+      p.style.gap = notes.clientHeight > 180 && horiz ? "10px 24px" : "2px 14px";
+      p.style.gridAutoRows = "max-content";
+      p.style.flex = "none";
+      p.style.flexDirection = "";
+    }
+    // eerst de voorkeursindeling op een goed leesbare grootte
+    for (var ci = 0; ci < 1; ci++) {
+      for (var sj = 0; sj < sizes.length; sj++) {
+        if (sizes[sj] < Math.min(base, 12)) break;
+        zet(cols[ci], sizes[sj]);
+        if (past()) return;
+      }
+    }
+    for (var si = 0; si < sizes.length; si++) {
+      for (var cj = 0; cj < cols.length; cj++) {
+        zet(cols[cj], sizes[si]);
         if (past()) return;
       }
     }
@@ -1205,7 +1220,7 @@
       return '<button type="button" class="zrow' + (k === pos ? " sel" : "") + '" data-zsel="' + k + '" aria-pressed="' + (k === pos) + '">' +
         '<span class="zr-mini">' + miniSvg(r) + "</span>" +
         '<span class="zr-main"><span class="zr-naam">' + esc(profielLabel(r)) + samen + "</span>" +
-        '<span class="zr-ids">' + esc(partIdsVan(gp)) + "</span>" +
+        '<span class="zr-ids" title="' + esc(partIdsVan(gp)) + '">' + esc(idBereik(partIdsVan(gp))) + "</span>" +
         '<span class="zr-bew">D × B ' + esc(kopmaatVan(r)) + " mm · " + esc(r[10] || "") + " · blad " + esc(groepBladen(gp).join(", ")) + "</span></span>" +
         '<span class="zr-maat"><small>lengte</small><b>' + mm(r[4]) + "</b></span>" +
         '<span class="zr-aantal"><b>' + groepAantal(gp) + "×</b></span></button>";
