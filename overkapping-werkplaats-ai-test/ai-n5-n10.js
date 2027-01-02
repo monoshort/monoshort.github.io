@@ -243,36 +243,13 @@
   window.fitPager = install;
 })();
 
-/* Ronde 4 AI-testversie: N5 (A4-boekje vs zaaglijst controle) & N10 (Revit 2027 Autodesk Assistant controlekaart) */
+/* N5 (zaaglijstcontrole) & model- en tekeningcontrole */
 (function () {
   "use strict";
 
   var ALL_SHEETS = (window.WT_MANIFEST && window.WT_MANIFEST.bladen && window.WT_MANIFEST.bladen.length)
     ? window.WT_MANIFEST.bladen.map(function (b) { return b.code; })
     : ["W-01","W-02","W-03","W-04","W-05","W-06","W-07","W-08","W-09","D-01","D-02","D-03","D-04","D-05","E-01","E-02","E-03","E-04","M-01","Z-01","Z-02","Z-03","Z-04"];
-
-  var N10_PROMPTS = [
-    {
-      nl: "1. Schroefpalen tellen & posities vergelijken met zaaglijst",
-      en: "Count all screw pile foundation elements in this model and list their family name, count, and coordinates so I can compare with zaaglijst.csv."
-    },
-    {
-      nl: "2. Alle dakbalken met lengte (mm) en aantal",
-      en: "Create a schedule/list of all roof beams (dakbalken) grouped by type and material, showing exact length in mm and total count."
-    },
-    {
-      nl: "3. Kolommen, HSB-wanden en bekleding (Fraké / composiet)",
-      en: "List all structural columns, timber frame wall studs, and wall cladding boards with their material name, width, length in mm, and quantity."
-    },
-    {
-      nl: "4. Plafondspots (EMhub Ø61 mm) & stopcontacten controleren",
-      en: "List all lighting fixtures (ceiling spots, wall lamps) and electrical sockets in the model with their family type, count, and mounting height."
-    },
-    {
-      nl: "5. Dynamo-script bouwen om afwijkingen tegen zaaglijst.csv te checken",
-      en: "Generate a Dynamo Python script that exports all Structural Framing, Columns, Walls, and Lighting Fixtures with Type, Material, Length_mm, and Count to a CSV file."
-    }
-  ];
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
@@ -401,7 +378,7 @@
     btn.type = "button";
     btn.className = "ai-wp-btn";
     btn.id = "btnAiCheck";
-    btn.textContent = "AI-controle";
+    btn.textContent = "Controle";
     topRight.insertBefore(btn, topRight.firstChild);
 
     var modal = document.createElement("div");
@@ -410,8 +387,8 @@
     modal.hidden = true;
     modal.innerHTML =
       '<div class="ai-wp-dlg" role="dialog" aria-modal="true" aria-labelledby="aiWpTitle">' +
-      '<header class="ai-wp-head"><h2 id="aiWpTitle">AI-controle vóór productie (N5 &amp; N10)</h2><button type="button" class="ai-wp-b" id="aiWpClose">Sluiten ✕</button></header>' +
-      '<div class="ai-wp-tabs"><button type="button" class="ai-wp-tab on" data-wtab="n5">N5 · A4-boekje &amp; zaaglijst</button><button type="button" class="ai-wp-tab" data-wtab="n10">N10 · Revit 2027 Assistant</button></div>' +
+      '<header class="ai-wp-head"><h2 id="aiWpTitle">Controle vóór productie</h2><button type="button" class="ai-wp-b" id="aiWpClose">Sluiten ✕</button></header>' +
+      '<div class="ai-wp-tabs"><button type="button" class="ai-wp-tab on" data-wtab="n5">Zaaglijst &amp; bladen</button><button type="button" class="ai-wp-tab" data-wtab="n10">Model &amp; tekeningen controle</button></div>' +
       '<div class="ai-wp-body" id="aiWpBody"></div>' +
       '</div>';
     document.body.appendChild(modal);
@@ -495,28 +472,70 @@
 
     function renderN10() {
       var body = document.getElementById("aiWpBody");
-      body.innerHTML =
-        '<div class="ai-wp-card ok"><strong>N10 · Revit 2027 Autodesk Assistant (€0 onderdeel van Revit 2027):</strong> controleer het geëxporteerde Revit-model rechtstreeks in Revit 2027 op de laptop, en vergelijk met <code>zaaglijst.csv</code>. Let op: Autodesk Assistant werkt officieel in het Engels.</div>' +
-        '<div class="ai-wp-card"><strong>Stappenkaart op de laptop (Revit 2027)</strong>' +
-        '<ol style="margin:5px 0 0 18px;padding:0">' +
-        '<li>Open het nieuwste model (bijv. <code>rev8c</code> of <code>rev9</code>) in Revit 2027.</li>' +
-        '<li>Controleer rechtsboven in de balk of het <strong>Autodesk Assistant</strong>-icoon zichtbaar is.</li>' +
-        '<li>Kopieer een Engelse controleprompt hieronder en plak die in Autodesk Assistant.</li>' +
-        '<li>Vergelijk de aantallen en lengtes direct met <code>zaaglijst.csv</code> in de ordermap.</li>' +
-        '<li><em>Niet zichtbaar?</em> Gebruik het offline pyRevit/Python-script <code>n10_revit_model_check.py</code> op de box/laptop voor dezelfde controle.</li>' +
-        '</ol></div>' +
-        N10_PROMPTS.map(function (p, i) {
-          return '<div class="ai-wp-card"><div class="ai-wp-row" style="justify-content:space-between"><strong>' + esc(p.nl) + '</strong><button type="button" class="ai-wp-b" data-copy-n10="' + i + '">Kopieer prompt</button></div><pre class="ai-wp-pre">' + esc(p.en) + '</pre></div>';
-        }).join("") +
-        '<p id="n10Msg" style="margin:0;font-size:12px;color:#124536"></p>';
-
-      body.querySelectorAll("[data-copy-n10]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          var idx = Number(b.getAttribute("data-copy-n10"));
-          if (navigator.clipboard) navigator.clipboard.writeText(N10_PROMPTS[idx].en).catch(function () {});
-          document.getElementById("n10Msg").textContent = "Engelse prompt " + (idx + 1) + " gekopieerd — plak deze in Autodesk Assistant in Revit 2027.";
-        });
+      var W = window.WT_MANIFEST || {};
+      var R = W.rapport || {}, I = R.ifc || {}, D = R.dxf || {}, S = R.samenvatting || {}, C = W.controle || {};
+      var ontbreekt = "niet beschikbaar";
+      function val(v, suffix) { return v === null || v === undefined ? ontbreekt : esc(v) + (suffix || ""); }
+      function nl(v) { return v === null || v === undefined ? ontbreekt : esc(String(v).replace(".", ",")); }
+      function tabel(titel, regels) {
+        return '<div class="ai-wp-card mc-card"><strong class="mc-title">' + esc(titel) + '</strong><table class="mc-table"><tbody>' +
+          regels.map(function (r) {
+            var st = r[2] === true ? "ok" : r[2] === false ? "let" : "";
+            var mark = r[2] === true ? "✓" : r[2] === false ? "!" : "–";
+            return '<tr><th scope="row">' + esc(r[0]) + '</th><td>' + r[1] + '</td><td class="mc-st ' + st + '" aria-label="' + (st === "ok" ? "in orde" : st === "let" ? "aandacht nodig" : "niet beschikbaar") + '">' + mark + '</td></tr>';
+          }).join("") + '</tbody></table></div>';
+      }
+      function nul(v) { return v === null || v === undefined ? null : Number(v) === 0; }
+      function ja(v) { return v === true ? true : v === false ? false : null; }
+      var rond = C.afrondingen || [], afw = C.afwijkingen || [], open = W.tekeningverschillen || [];
+      var intro = '<div class="ai-wp-card mc-intro">' +
+        '<span><strong>Automatische controle van generator ' + esc(W.ronde || "") + '</strong> · ' + esc(W.datum || "") +
+        '<br>Het IFC-model van de tekeningen is teruggelezen; de modelonderdelen en de zaaglijstbladen zijn vergeleken met de zaaglijst in de app. Bron: ' + esc(R.bestand || "controlerapport") + '.</span>' +
+        '<span class="ai-wp-row">' +
+        (W.ifc ? '<a class="ai-wp-b" href="' + esc(W.ifc) + '" download>IFC-model downloaden</a>' : '') +
+        (R.bestand ? '<a class="ai-wp-b" href="werktekeningen/rapport.json" target="_blank" rel="noopener">Controlerapport</a>' : '') +
+        '</span></div>';
+      var model = tabel("IFC-model en zaaglijst", [
+        ["IFC-model", val(I.schema) + " · " + val(I.ifc_elements_readback, " onderdelen teruggelezen"), I.created_elements == null ? null : I.created_elements === I.ifc_elements_readback],
+        ["Validatie IFC", val(I.validation_errors, " fouten"), nul(I.validation_errors)],
+        ["Model ↔ zaaglijst generator", I.exact_match == null ? ontbreekt : (I.exact_match ? "Gelijk" : "Verschillend") + " · " + val(I.zaaglijst_total_qty, " stuks"), ja(I.exact_match)],
+        ["App ↔ IFC", val(C.app, " onderdelen in de app") + " / " + val(C.ifc, " in IFC"), C.app == null || C.ifc == null ? null : C.app === C.ifc && !afw.length],
+        ["App ↔ zaaglijstbladen", val(C.z_regels, " regels op ") + val(C.z_bladen, " Z-bladen") + " · " + (C.afwijkingen ? afw.length + " afwijkingen" : ontbreekt), C.afwijkingen ? !afw.length : null],
+        ["DXF", val(D.entities, " entiteiten") + " · " + val(D.audit_errors, " auditfouten"), nul(D.audit_errors)]
+      ]);
+      var sheets = tabel("Tekeningen", [
+        ["Bladen", val(R.bladen, " bladen") + (R.dpi ? " · " + val(R.dpi, " dpi PNG en PDF") : ""), R.bladen == null ? null : R.bladen === (W.bladen || []).length],
+        ["Overlappende teksten", val(S.total_overlaps), nul(S.total_overlaps)],
+        ["Buiten het kader", val(S.total_out_of_frame), nul(S.total_out_of_frame)],
+        ["Afgekapte teksten", val(S.total_truncated), nul(S.total_truncated)],
+        ["Kleinste zichtbare tekst", nl(R.kleinste_tekst_mm) + (R.kleinste_tekst_mm == null ? "" : " mm (minimaal 2,5 mm)"), ja(S.all_min_cap_ok)],
+        ["Schaal en labels", "Schaal: " + (S.all_scales_ok == null ? ontbreekt : S.all_scales_ok ? "in orde" : "aandacht nodig") + " · labels: " + (S.all_labels_ok == null ? ontbreekt : S.all_labels_ok ? "in orde" : "aandacht nodig"), S.all_scales_ok == null || S.all_labels_ok == null ? null : !!(S.all_scales_ok && S.all_labels_ok)],
+        ["Automatische vergelijking tussen bladen", val(R.cross_sheet_errors, " fouten"), nul(R.cross_sheet_errors)],
+        ["Botsingen elektra", val(R.elektra_botsingen), nul(R.elektra_botsingen)]
+      ]);
+      var aandacht = "";
+      var groepen = {};
+      open.forEach(function (t) {
+        var code = t.split(" ")[0];
+        var rest = t.slice(code.length + 1).replace(/, \d+ st; app\/IFC/, "; app/IFC").replace(/, \d+ st$/, "");
+        if (!groepen[code]) groepen[code] = [];
+        groepen[code].push(rest);
       });
+      // Per blad samenvatten: alle verschillen blijven leesbaar onder de tabel.
+      var perBlad = Object.keys(groepen).map(function (c) {
+        return c + ": " + groepen[c].map(function (t) {
+          return t.replace(/blad (.+?); app\/IFC (.+)/, "$1 → $2");
+        }).join(" · ");
+      });
+      if (afw.length || open.length || rond.length) {
+        aandacht = '<div class="ai-wp-card warn mc-card"><strong class="mc-title">Nog nalopen vóór productie <span style="font-weight:400;color:#374942">· afmetingen: tekening → IFC/zaaglijst</span></strong>' +
+          '<ul class="mc-list">' + afw.concat(perBlad).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") +
+          (rond.length ? '<li>Op de Z-bladen zijn ' + rond.length + ' maten afgerond op hele millimeters; de app en het IFC-model gebruiken de exacte maat.</li>' : '') +
+          '</ul></div>';
+      }
+      var revit = W.revit_versie || R.revit_versie || "";
+      var extra = revit ? '<div class="ai-wp-card"><strong>Controle in Revit ' + esc(revit) + '</strong><br>Open het IFC-model in Revit ' + esc(revit) + ' en vergelijk de aantallen en maten met de zaaglijst.</div>' : '';
+      body.innerHTML = intro + '<div class="mc-grid">' + model + sheets + '</div>' + aandacht + extra;
     }
 
     function openTab(tab) {

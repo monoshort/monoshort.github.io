@@ -3,7 +3,7 @@
   "use strict";
 
   var STORE = "tt-werkplaats-ai-test-proces-v3";
-  var VERSIE = "aitest20270102w2";
+  var VERSIE = "aitest20270102w3";
   var LIVE = "https://monoshort.github.io/overkapping-werkplaats-ai-test/";
 
   var META = window.ORDER_META || { revisie: "generator r1", datum: "02-01-2027", orders: {}, bladen: [] };
@@ -218,7 +218,7 @@
   function revTekst() { return isRev8c() ? bronTekst() + " · " + (WT.datum || "02-01-2027") : "voorbeeld · alleen 4000 × 3000 uit de generator"; }
   function bladMeta(code) {
     var b = WT.bladen || [];
-    for (var i = 0; i < b.length; i++) if (b[i].code === code) return { code: code, naam: b[i].naam, src: b[i].png, pdf: b[i].pdf, w: b[i].w, h: b[i].h };
+    for (var i = 0; i < b.length; i++) if (b[i].code === code) return { code: code, naam: b[i].naam, src: b[i].png, pdf: b[i].pdf, w: b[i].w, h: b[i].h, uitsnede: b[i].uitsnede, kader: b[i].kader, delen: b[i].delen, notities: b[i].notities };
     return { code: code, naam: "", src: "", w: 2339, h: 1654 };
   }
   function bladSrc(src) { return src ? src + "?v=" + VERSIE : ""; }
@@ -226,6 +226,25 @@
     return String((r && r[7]) || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
   }
   function partOf(r) { return (r && r[7]) || ""; }
+  /* Opeenvolgende Part_IDs als bereik tonen; geen enkel ID valt weg. */
+  function idBereik(text) {
+    var ids=String(text||"").split(",").map(function(x){return x.trim();}).filter(Boolean);
+    var out=[];
+    for(var i=0;i<ids.length;){
+      var m=/^(.*?)(\d+)$/.exec(ids[i]),j=i+1;
+      if(m){
+        while(j<ids.length){
+          var n=/^(.*?)(\d+)$/.exec(ids[j]);
+          if(!n||n[1]!==m[1]||n[2].length!==m[2].length||Number(n[2])!==Number(m[2])+j-i)break;
+          j++;
+        }
+      }
+      if(j-i>=3)out.push(ids[i]+" t/m "+ids[j-1]);
+      else for(var k=i;k<j;k++)out.push(ids[k]);
+      i=j;
+    }
+    return out.join(", ");
+  }
   /* Blad(en) van een zaagregel: uit het manifest als dat een koppeling heeft, anders op groep/Part_ID. */
   function bladenVanRij(r) {
     var g = r[0], o = String(r[1]), pid = String(r[7] || "").toUpperCase();
@@ -448,7 +467,7 @@
     if (n === 3) return { ok: zaagKlaar(), tot: zaagTotaal() };
     if (n === 12) {
       var o = oplData();
-      return { ok: EIND.filter(function (p) { return o.eind[p.id]; }).length, tot: EIND.length };
+      return { ok: (o.fotos.length ? 1 : 0) + (o.sig ? 1 : 0), tot: 2 };
     }
     var it = stapItems(n).filter(function (x) { return !x.kop; });
     return { ok: it.filter(function (x) { return isChk(x.key); }).length, tot: it.length };
@@ -527,27 +546,13 @@
   /* Tekenvlak stap 1/2: leesbaar inkoopoverzicht uit dezelfde zaaglijst (window.ZAAGLIJSTEN).
      Aansluitpunt nieuwe tekeninggenerator (werktekeningen/out/r*): zodra die sheets bestaan,
      levert bladSrc() hieronder de nieuwe bladen in plaats van de rev8c-export. */
-  function inkoopOverzichtHtml() {
-    var rs = rows();
-    var h = '<div class="inkoop" id="inkoop"><div class="ink-col"></div><div class="ink-col"></div></div>';
-    return h;
+  function inkoopCompact() {
+    return window.innerWidth > 700 && (window.innerWidth <= 1100 || window.innerHeight <= 680);
   }
-  function inkoopEenheden() {
-    var rs = rows(), out = [];
-    LEV.forEach(function (l) {
-      var idx = [];
-      rs.forEach(function (r, i) { if (levVan(r) === l.id) idx.push(i); });
-      if (!idx.length) return;
-      var stuks = idx.reduce(function (a, i) { return a + (Number(rs[i][5]) || 0); }, 0);
-      out.push({ kop: true, lev: l.id, html: '<div class="ink-h" data-lev="' + l.id + '"><h3>' + esc(l.naam) + ' <small>' + esc(l.wie) + " · " + idx.length + " regels · " + stuks + " stuks</small></h3></div>" });
-      idx.forEach(function (i) {
-        var r = rs[i];
-        var kk = isInkoop(r) ? '<span class="ink-kk">kant-en-klaar</span>' : '<span class="ink-zg">zagen</span>';
-        out.push({ kop: false, lev: l.id, html: '<div class="ink-rij"><span class="ink-q">' + esc(r[5]) + '×</span><span class="ink-o">' + esc(r[1]) + "<small>" + esc(partOf(r)) + "</small></span>" +
-          '<span class="ink-m">' + mm(r[2]) + " × " + mm(r[3]) + " × " + mm(r[4]) + "</span><span>" + kk + "</span></div>" });
-      });
-    });
-    return out;
+  function inkoopOverzichtHtml() {
+    var compact = inkoopCompact();
+    return '<div class="inkoop' + (compact ? ' ink-compact' : '') + '" id="inkoop"><div class="ink-col"></div><div class="ink-col"></div></div>' +
+      (compact ? '<div class="ink-legenda"><span><b>Z</b> zagen</span><span><b>K</b> kant-en-klaar</span><span><b class="ink-ster">*</b> open punt Niels: rails op maat geleverd?</span><span>maten in mm</span><span>Vu = vuren · Alu = aluminium · fund. = fundering · sp. = spoor · bov. = boven · ond. = onder</span></div>' : '');
   }
   function inkoopKort(t) {
     return String(t)
@@ -569,72 +574,180 @@
       .replace(/ \(centraaldoos dakspouw\)/, "")
       .replace(/ \((\d+) mm\)$/, "");
   }
+  function inkoopAfkort(t) {
+    return inkoopAfkortBasis(t)
+      .replace(/^Douglas halfhoutrab.*\(pasplank\).*$/, "Douglas pasplank")
+      .replace(/^Douglas halfhoutrab.*$/, "Douglas halfhout.")
+      .replace(/bov\.rail-achterhout/, "bov.rail-achterh.")
+      .replace(/^Plafondplaat Okoume wit 12mm.*/, "Plafondplaat Okoume")
+      .replace(/^Alu koker 60x110 wand 5 mm fund\.balk/, "Alu koker fund.balk")
+      .replace(/Eindkapje glasdr\..*/, "Eindkapje glasdr.");
+  }
+  function inkoopAfkortBasis(t) {
+    return inkoopKort(t)
+      .replace(/^Vuren /, "Vu ")
+      .replace(/^Aluminium /, "Alu ")
+      .replace(/^Deponti /, "")
+      .replace(/^Douglas halfhoutrabat verticaal/, "Douglas halfhout.")
+      .replace(/^Douglas (\d+x\d+) verticaal/, "Douglas")
+      .replace(/^Douglas \d+x\d+ verticaal \(pasplank\)/, "Douglas pasplank")
+      .replace(/^WSF Schroefpaal (O76x\d+).*?$/, "WSF schroefpaal $1")
+      .replace(/Aluminium koker/, "Alu koker")
+      .replace(/funderingsbalk/, "fund.balk")
+      .replace(/bovenrail-achterhout/, "bov.rail-achterhout")
+      .replace(/tussenregel/, "tussenregel")
+      .replace(/afschotlat/, "afschotlat")
+      .replace(/afschot\)/g, ")")
+      .replace(/Bovengeleider/, "Bov.geleider")
+      .replace(/Zijgeleider U-profiel/, "Zijgeleider")
+      .replace(/-sporig/g, "-sp.")
+      .replace(/-spoor/g, "-sp.")
+      .replace(/ \(\d+x\d+(?:x\d+)?(?:mm)?\)/g, "")
+      .replace(/ \(werkend 170\)/, "")
+      .replace(/EPDM 2mm omslag bovenop dakrand/, "EPDM omslag dakrand")
+      .replace(/EPDM 2mm opstand omhoog/, "EPDM opstand")
+      .replace(/EPDM 2mm/, "EPDM")
+      .replace(/EPDM dakbedekking 2mm/, "EPDM dakbedekking")
+      .replace(/ in holle hoekkolom/, "")
+      .replace(/^HWA Regenpijp O80 mm \(in hoekkolom RA\)/, "HWA regenpijp O80 (RA)")
+      .replace(/^Dakbeschot OSB3 18mm/, "Dakbeschot OSB3")
+      .replace(/^Dakisolatie PIR 20mm/, "Dakisolatie PIR")
+      .replace(/^Sandwichpaneel 60mm/, "Sandwichpaneel")
+      .replace(/^OSB Boeiplaat 18mm/, "OSB boeiplaat")
+      .replace(/^Schuifpui Glas 10mm/, "Schuifpui glas")
+      .replace(/^Attema AK1 IP65 lasdoos zwart.*/, "Attema AK1 lasdoos")
+      .replace(/^EMhub inbouwspot.*/, "EMhub inbouwspot")
+      .replace(/^Niko Hydro IP55 dubbele WCD/, "Niko dubbele WCD")
+      .replace(/^Niko Hydro IP55 lichtschakelaar/, "Niko schakelaar")
+      .replace(/ \(type open punt Niels\)/, " (type open)")
+      .replace(/Eindkapje Glasdrager/, "Eindkapje glasdr.")
+      .replace(/RVS Loopsysteem \(wiel\)/, "RVS loopwiel")
+      .replace(/Afsluitborstel U-profiel.*/, "Afsluitborstel")
+      .replace(/Sandwich Onder-U-profiel.*/, "Sandwich ond.U")
+      .replace(/^Alu (Boei-zetwerk|Daktrim|Kolom-zetwerk) [\d-]+$/, "Alu $1");
+  }
+  function isOpenRail(r) {
+    return r[0] === "Schuifpuien" && /rail|geleider/i.test(r[1]) && !/glasdrager|borstel/i.test(r[1]);
+  }
   function inkoopEenhedenKort() {
     var rs = rows(), out = [];
+    var compact = inkoopCompact();
     LEV.forEach(function (l) {
       var idx = [];
       rs.forEach(function (r, i) { if (levVan(r) === l.id) idx.push(i); });
       if (!idx.length) return;
       var stuks = idx.reduce(function (a, i) { return a + (Number(rs[i][5]) || 0); }, 0);
-      out.push({ kop: true, lev: l.id, html: '<div class="ink-h" data-lev="' + l.id + '"><h3>' + esc(l.naam) + ' <small>' + idx.length + " regels · " + stuks + " stuks</small></h3></div>" });
+      var naam = l.naam;
+      if (compact && l.id === "deponti") naam = "Deponti schuifpuien";
+      out.push({ kop: true, lev: l.id, html: '<div class="ink-h" data-lev="' + l.id + '"><h3>' + esc(naam) + ' <small>' + idx.length + " regels · " + stuks + " stuks</small></h3></div>" });
       idx.forEach(function (i) {
+        var ink = isInkoop(rs[i]);
         var r = rs[i];
-        var kk = isInkoop(r) ? '<span class="ink-kk">kant-en-klaar</span>' : '<span class="ink-zg">zagen</span>';
-        var noot = (r[0] === "Schuifpuien" && /rail|geleider/i.test(r[1]) && !/glasdrager|borstel/i.test(r[1])) ? '<span class="ink-open">open punt Niels: op maat geleverd?</span>' : "";
-        out.push({ kop: false, lev: l.id, html: '<div class="ink-rij"><span class="ink-q">' + esc(r[5]) + '×</span><span class="ink-o">' + esc(inkoopKort(r[1])) + noot + "</span>" +
-          '<span class="ink-m">' + mm(r[2]) + " × " + mm(r[3]) + " × " + mm(r[4]) + "</span><span>" + kk + "</span></div>" });
+        var kk = compact
+          ? '<span class="' + (ink ? "ink-kk" : "ink-zg") + '" title="' + (ink ? "kant-en-klaar" : "zagen") + '">' + (ink ? "K" : "Z") + "</span>"
+          : (ink ? '<span class="ink-kk">kant-en-klaar</span>' : '<span class="ink-zg">zagen</span>');
+        var open = isOpenRail(r);
+        var noot = open ? (compact ? ' <b class="ink-ster" title="open punt Niels: rails op maat geleverd?">*</b>' : '<span class="ink-open">open punt Niels: op maat geleverd?</span>') : "";
+        var naamR = compact ? inkoopAfkort(r[1]) : inkoopKort(r[1]);
+        var d = mm(r[2]), br = mm(r[3]), le = mm(r[4]);
+        var maat = compact ? d + "×" + br + "×" + le : d + " × " + br + " × " + le;
+        out.push({ kop: false, lev: l.id, html: '<div class="ink-rij" title="' + esc(r[1]) + '"><span class="ink-q">' + esc(r[5]) + '×</span><span class="ink-o">' + esc(naamR) + noot + "</span>" +
+          '<span class="ink-m">' + maat + "</span><span>" + kk + "</span></div>" });
       });
     });
     return out;
   }
-  /* Inkoopoverzicht: 3 kolommen als het vlak breed genoeg is, anders 2. Geen scroll; rest op volgende pagina. */
+
+  /* Inkoopoverzicht: geen scroll; rest op volgende pagina. Compact scherm: maximaal 2 pagina's proberen. */
   function inkoopPagineren() {
     var box = $("inkoop");
     if (!box) return;
-    var nCols = box.clientWidth >= 1180 ? 3 : 2;
-    var gap = 14;
-    box.innerHTML = "";
-    for (var c = 0; c < nCols; c++) box.insertAdjacentHTML("beforeend", '<div class="ink-col"></div>');
-    var cols = box.querySelectorAll(".ink-col");
+    // reserveer vooraf de ruimte voor de paginaknoppen
+    var voorSlot = $("drawPane").querySelector(".bladnaam");
+    if (voorSlot) {
+      voorSlot.querySelectorAll(".zpager").forEach(function (el) { el.remove(); });
+      voorSlot.insertAdjacentHTML("beforeend", '<span class="zpager"><button type="button" class="pg">‹</button> 1/1 <button type="button" class="pg">›</button></span>');
+    }
+    var compact = box.classList.contains("ink-compact");
+    var nCols = compact ? 2 : (box.clientWidth >= 1180 ? 3 : 2);
     var eenh = inkoopEenhedenKort();
-    var colW = Math.floor((box.clientWidth - gap * (nCols - 1)) / nCols);
-    var meas = document.createElement("div");
-    meas.className = "ink-col";
-    meas.style.cssText = "position:absolute;visibility:hidden;left:0;top:0";
-    meas.style.width = colW + "px";
-    box.appendChild(meas);
-    eenh.forEach(function (e) { meas.insertAdjacentHTML("beforeend", e.html); });
-    var hs = Array.prototype.map.call(meas.children, function (c) { return c.offsetHeight; });
-    meas.remove();
-    var avail = box.clientHeight - 4;
-    function leeg() { var a = []; for (var k = 0; k < nCols; k++) a.push([]); return a; }
-    var pages = [], col = 0, used = 0, cur = leeg();
-    function nieuw() { pages.push(cur); cur = leeg(); col = 0; used = 0; }
-    for (var i = 0; i < eenh.length; i++) {
-      var need = hs[i] + (eenh[i].kop && i + 1 < eenh.length ? hs[i + 1] : 0);
-      if (used > 0 && used + need > avail) {
-        if (col < nCols - 1) { col++; used = 0; } else nieuw();
-      }
-      var html = eenh[i].html;
-      if (!eenh[i].kop && cur[col].length === 0 && i > 0 && !eenh[i - 1].kop) {
-        var eerder = false;
-        for (var k2 = 0; k2 < col; k2++) if (cur[k2].length) eerder = true;
-        if (!eerder || col > 0) {
-          var l = LEV.filter(function (x) { return x.id === eenh[i].lev; })[0];
+
+    function verdeel(n) {
+      var gap = compact ? 12 : 14;
+      box.style.gap = gap + "px";
+      box.innerHTML = "";
+      for (var c = 0; c < n; c++) box.insertAdjacentHTML("beforeend", '<div class="ink-col"></div>');
+      var colW = Math.floor((box.clientWidth - gap * (n - 1)) / n);
+      var meas = document.createElement("div");
+      meas.className = "ink-col";
+      meas.style.cssText = "position:absolute;visibility:hidden;left:0;top:0";
+      meas.style.width = colW + "px";
+      box.appendChild(meas);
+      eenh.forEach(function (e) { meas.insertAdjacentHTML("beforeend", e.html); });
+      var hs = Array.prototype.map.call(meas.children, function (c) { return c.getBoundingClientRect().height; });
+      meas.remove();
+      var reserve = compact ? 6 : 12;
+      var avail = box.clientHeight - reserve - (typeof inkReserve === 'number' ? inkReserve : 0);
+      var headH = 0;
+      eenh.forEach(function (e, i) { if (e.kop) headH = Math.max(headH, hs[i]); });
+      function leeg() { var a = []; for (var k = 0; k < n; k++) a.push([]); return a; }
+      var pages = [], col = 0, used = 0, cur = leeg();
+      var kopMarge = compact ? 4 : 8;
+      function nieuw() { pages.push(cur); cur = leeg(); col = 0; used = 0; }
+      for (var i = 0; i < eenh.length; i++) {
+        var e = eenh[i];
+        var marge = e.kop ? kopMarge : 0;
+        var need = hs[i] + marge + (e.kop && i + 1 < eenh.length ? hs[i + 1] : 0);
+        if (used > 0 && used + need > avail) {
+          if (col < n - 1) { col++; used = 0; } else nieuw();
+        }
+        if (!e.kop && cur[col].length === 0 && i > 0 && !eenh[i - 1].kop) {
+          var l = LEV.filter(function (x) { return x.id === e.lev; })[0];
           cur[col].push('<div class="ink-h vervolg"><h3>' + esc(l.naam) + " <small>(vervolg)</small></h3></div>");
-          used += 24;
+          used += headH;
+        }
+        if (cur[col].length) used += marge;
+        cur[col].push(e.html);
+        used += hs[i];
+      }
+      pages.push(cur);
+      return pages;
+    }
+
+    var pages = verdeel(nCols);
+    if (compact && pages.length > 2) {
+      box.classList.add("ink-smal");
+      nCols = 3;
+      pages = verdeel(nCols);
+    }
+    // laatste controle: als een kolom door afronding toch te vol is, verdeel opnieuw met minder hoogte
+    var testCols = box.querySelectorAll(".ink-col");
+    var teVol = function () {
+      var actueleCols = box.querySelectorAll(".ink-col");
+      for (var pi = 0; pi < pages.length; pi++) {
+        for (var ci = 0; ci < nCols; ci++) {
+          actueleCols[ci].innerHTML = pages[pi][ci].join("");
+          var br = box.getBoundingClientRect();
+          var last = actueleCols[ci].lastElementChild;
+          if (last && (last.getBoundingClientRect().bottom > br.bottom + 0.5 || actueleCols[ci].scrollHeight > actueleCols[ci].clientHeight + 1)) return true;
         }
       }
-      if (cur[col].length) used += 8;
-      cur[col].push(html);
-      used += hs[i];
+      return false;
+    };
+    var extraMarge = 0;
+    var inkReserve = 0;
+    while (teVol() && extraMarge < 160) {
+      extraMarge += 20;
+      inkReserve = extraMarge;
+      pages = verdeel(nCols);
     }
-    pages.push(cur);
     var key = "ink" + state.step;
     var p = Math.max(0, Math.min(state.pages[key] || 0, pages.length - 1));
     state.pages[key] = p;
+    var cols = box.querySelectorAll(".ink-col");
     for (var k3 = 0; k3 < nCols; k3++) cols[k3].innerHTML = pages[p][k3].join("");
     var slot = $("drawPane").querySelector(".bladnaam");
+    if (slot) slot.querySelectorAll(".zpager").forEach(function (el) { el.remove(); });
     if (slot && pages.length > 1) slot.insertAdjacentHTML("beforeend", '<span class="zpager"><button type="button" class="pg" data-inkpg="-1"' + (p <= 0 ? " disabled" : "") + '>‹</button> ' + (p + 1) + "/" + pages.length + ' <button type="button" class="pg" data-inkpg="1"' + (p >= pages.length - 1 ? " disabled" : "") + ">›</button></span>");
   }
 
@@ -665,10 +778,8 @@
     if (lijst.length > 1) {
       sw = '<div class="blad-sw" role="tablist" aria-label="Bladen van deze stap">' + lijst.map(function (b) {
         var attr = state.step === 3 ? "data-zblad" : "data-blad";
-        return '<button type="button" role="tab" class="blad-sw-btn' + (b[0] === blad ? " on" : "") + '" ' + attr + '="' + b[0] + '" aria-selected="' + (b[0] === blad) + '"><b>' + b[0] + "</b> " + esc(b[1]) + "</button>";
+        return '<button type="button" role="tab" class="blad-sw-btn' + (b[0] === blad ? " on" : "") + '" ' + attr + '="' + b[0] + '" aria-selected="' + (b[0] === blad) + '" title="' + esc(b[0] + " " + b[1]) + '" aria-label="' + esc(b[0] + " " + b[1]) + '"><b>' + b[0] + '</b><span class="blad-sw-naam"> ' + esc(b[1]) + "</span></button>";
       }).join("") + "</div>";
-    } else if (state.step === 3 && lijst.length === 1) {
-      sw = '<div class="blad-sw single"><span class="blad-tag"><b>' + lijst[0][0] + "</b> " + esc(lijst[0][1]) + "</span></div>";
     }
     var info = "Blad " + m.code + " · " + m.naam;
     var selArr = Array.isArray(sel) ? sel : (sel !== null && sel !== undefined && rs[sel] ? [sel] : []);
@@ -683,31 +794,270 @@
     var el = elementVan(st);
     var kop = '<div class="dhead"><h1><span class="stapnr">Stap ' + st.n + " van 12</span> · " + esc(st.titel) + '</h1>' +
       (el ? '<div class="element-kop">' + esc(el) + "</div>" : "") +
-      '<div class="bladnaam">' + ((state.step === 1 || state.step === 2) ? "Inkoopoverzicht uit de zaaglijst · tekeningen generator " + esc(WT.ronde || "") : esc(info)) + licht + "</div></div>";
+      '<div class="bladnaam">' + ((state.step === 1 || state.step === 2) ? "<span class=\"ink-bron\">Inkoopoverzicht uit de zaaglijst · tekeningen generator " + esc(WT.ronde || "") + "</span>" : '<span class="blad-info">' + esc(info) + "</span>") + licht + "</div></div>";
     if (state.step === 1 || state.step === 2) {
       $("drawPane").innerHTML = kop + inkoopOverzichtHtml();
       inkoopPagineren();
       return;
     }
+    var ov = overlaySvg(blad, sel, state.step !== 3);
+    function cropHtml(id) {
+      return '<div class="sheet-box geknipt"' + (id ? ' id="' + id + '"' : '') + ' title="Tik voor het volledige blad ' + esc(m.code) + '">' +
+        '<div class="sheet-inner">' +
+        '<img class="revit-sheet"' + (id ? ' id="sheetImg"' : '') + ' src="' + bladSrc(m.src) + '" alt="Werktekening ' + esc(m.code + " " + m.naam) + '" draggable="false">' +
+        ov + '</div></div>';
+    }
+    var notes = (m.notities || []);
     $("drawPane").innerHTML = kop + sw +
-      '<div class="sheet-stage"><div class="sheet-box" id="sheetBox" style="aspect-ratio:' + m.w + " / " + m.h + '">' +
-      '<img class="revit-sheet" id="sheetImg" src="' + bladSrc(m.src) + '" alt="Werktekening ' + esc(m.code + " " + m.naam) + '" draggable="false">' +
-      overlaySvg(blad, sel, state.step !== 3) +
-      "</div></div>";
+      '<div class="sheet-stage"><div class="sheet-main">' + cropHtml("sheetBox") + '</div>' +
+      '<div class="sheet-extra" hidden><div class="sheet-sub">' + cropHtml("") + '</div>' +
+      '<div class="sheet-notes"><strong>Werkplaatsinformatie · ' + esc(m.code) + ' <span class="tik-vol">· tik op de tekening voor het volledige blad</span></strong><p>' +
+      notes.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</p></div></div></div>';
     fitSheet();
   }
+
+  function zetUitsnede(box, m, c, w, h) {
+    var inner = box.querySelector(".sheet-inner");
+    box.style.aspectRatio = "auto";
+    box.style.width = Math.floor(w) + "px";
+    box.style.height = Math.floor(h) + "px";
+    inner.style.width = (10000 / c[2]) + "%";
+    inner.style.height = (10000 / c[3]) + "%";
+    inner.style.left = (-100 * c[0] / c[2]) + "%";
+    inner.style.top = (-100 * c[1] / c[3]) + "%";
+  }
+
+  /* Kies de indeling waarbij de tekening het grootst wordt en het tekenvlak zo goed mogelijk vult.
+     De verhoudingen blijven altijd gelijk. Tikken opent het volledige blad. */
+  function tekenPlan(m, aw, ah) {
+    var base = m.w / m.h;
+    var ratio = function (c) { return base * c[2] / c[3]; };
+    var fit = function (c, w, h) {
+      var r = ratio(c), fw = w, fh = w / r;
+      if (fh > h) { fh = h; fw = h * r; }
+      return { c: c, w: Math.max(1, fw), h: Math.max(1, fh), schaal: fw / (c[2] / 100) };
+    };
+    var full = [0, 0, 100, 100];
+    var candidates = [];
+    var gap = 8;
+    var hasNotes = !!(m.notities && m.notities.length);
+    var mainCrops = [];
+    if (m.uitsnede) mainCrops.push(m.uitsnede);
+    mainCrops.push(m.kader || full);
+
+    mainCrops.forEach(function (c, ci) {
+      var f = fit(c, aw, ah);
+      candidates.push({ type: "enkel", main: f, score: f.schaal * (ci === mainCrops.length - 1 ? .98 : 1) });
+
+      if (hasNotes && ah >= 300) {
+        // tekening boven, werkinformatie eronder
+        var nh = ah < 480 ? 52 : (ah > 700 ? 100 : 78);
+        if (ah - f.h > nh * .8 || f.h < ah * .88) {
+          var f2 = fit(c, aw, ah - nh - gap);
+          var used = f2.w * f2.h;
+          // alleen gebruiken wanneer de tekening niet of nauwelijks kleiner wordt
+          var gain = (aw * ah > 0) ? 1 : 1;
+          candidates.push({ type: "onder", main: f2, extraH: Math.min(Math.max(nh, Math.min(ah - f2.h - gap, nh * 1.35)), ah - f2.h - gap),
+            score: f2.schaal * (f.h / ah < .83 ? 1.025 : .94) });
+        }
+      }
+      if (hasNotes && aw - f.w > 175) {
+        // laag en breed tekenvlak: werkinformatie rechts
+        candidates.push({ type: "rechts", main: f, extraW: aw - f.w - gap,
+          score: f.schaal * 1.025 });
+      }
+    });
+
+    if (m.delen && m.delen.length === 2 && ah >= 380) {
+      var c1 = m.delen[0], c2 = m.delen[1];
+      // hoofdtekening boven, tabel en werkinformatie naast elkaar eronder
+      var r1 = ratio(c1), r2 = ratio(c2);
+      // probeer verschillende verdelingen
+      for (var k = 0; k <= 10; k++) {
+        var frac = .55 + k * .04;
+        if (frac > .95) break;
+        var topH = (ah - gap) * frac;
+        var botH = ah - gap - topH;
+        var f1 = fit(c1, aw, topH);
+        // gebruik alleen de werkelijk benodigde hoogte boven; geef de rest aan onder
+        var rest = ah - f1.h - gap;
+        var subW = hasNotes ? aw * .48 : aw;
+        var f2 = fit(c2, subW, rest);
+        // tabel niet extreem groter maken dan de hoofdtekening
+        if (f2.schaal > f1.schaal * 1.25) {
+          var lim = f1.schaal * 1.25 / f2.schaal;
+          f2 = { c: c2, w: f2.w * lim, h: f2.h * lim, schaal: f2.schaal * lim };
+        }
+        if (f2.w < 100 || f2.h < 35) continue;
+        // de tabel moet redelijk leesbaar blijven
+        var minScale = fit(m.kader || full, aw, ah).schaal;
+        if (f2.schaal < minScale * .72) continue;
+        candidates.push({ type: "gesplitst", main: f1, sub: f2, extraH: Math.max(f2.h, Math.min(rest, 110)),
+          score: f1.schaal * .99 });
+      }
+    }
+    candidates.sort(function (x, y) { return y.score - x.score; });
+    var gekozen=candidates[0];
+
+    /* Blijft er op een hoog tekenvlak ruimte over, gebruik die dan voor de
+       werkinformatie of voor een tweede, vergrote uitsnede van hetzelfde blad. */
+    if (gekozen.type !== "rechts" && gekozen.type !== "gesplitst" && ah > aw * .62) {
+      var restH=ah-gekozen.main.h-gap;
+      if (restH>85 && hasNotes) {
+        gekozen=Object.assign({},gekozen,{type:"onder",extraH:restH});
+      }
+    } else if (gekozen.type === "gesplitst" && ah > aw*.62) {
+      var restG=ah-gekozen.main.h-gap;
+      gekozen=Object.assign({},gekozen,{extraH:Math.max(gekozen.sub.h,restG)});
+      // geef een te kleine tabel de vrijgekomen ruimte
+      if (m.delen && m.delen.length===2) {
+        var sub2=fit(m.delen[1],aw*(hasNotes?.52:1),restG);
+        var lim2=gekozen.main.schaal*1.6/sub2.schaal;
+        if(lim2<1)sub2={c:sub2.c,w:sub2.w*lim2,h:sub2.h*lim2,schaal:sub2.schaal*lim2};
+        if(sub2.schaal>gekozen.sub.schaal)gekozen.sub=sub2;
+      }
+    }
+    return gekozen;
+  }
+
+  function pasBladknoppen() {
+    var sw = document.querySelector("#drawPane .blad-sw");
+    if (!sw) return;
+    sw.classList.remove("kort", "zeer-kort");
+    sw.style.flexWrap = "nowrap";
+    if (sw.scrollWidth > sw.clientWidth + 1) sw.classList.add("kort");
+    if (sw.scrollWidth > sw.clientWidth + 1) sw.classList.add("zeer-kort");
+    sw.style.flexWrap = "wrap";
+  }
+
+  function pasNotities(notes) {
+    if (!notes || notes.hidden || notes.parentElement.hidden) return;
+    var p = notes.querySelector("p");
+    if (!p) return;
+    notes.style.fontSize = "";
+    p.style.cssText = "";
+    var past = function () {
+      var nr = notes.getBoundingClientRect();
+      if (notes.scrollHeight > notes.clientHeight + 1 || p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1) return false;
+      return Array.prototype.every.call(p.children, function (ch) {
+        var r = ch.getBoundingClientRect();
+        return r.bottom <= nr.bottom - 2 && r.top >= nr.top && r.right <= nr.right + 1;
+      });
+    };
+    var horiz = !notes.parentElement.parentElement.classList.contains("indeling-rechts");
+    var sizes = [parseFloat(getComputedStyle(notes).fontSize), 14, 13, 12, 11.5, 11];
+    var base = sizes[0];
+    sizes = sizes.filter(function (v, i) { return i === 0 || v < base; });
+    if (past() && !horiz) return;
+    var w = notes.clientWidth;
+    var cols = horiz ? [1, 2, 3, 4] : [1];
+    cols = cols.filter(function (n) { return n === 1 || w / n >= 150; });
+    for (var si = 0; si < sizes.length; si++) {
+      notes.style.fontSize = sizes[si] + "px";
+      notes.style.lineHeight = "1.25";
+      for (var ci = 0; ci < cols.length; ci++) {
+        p.style.display = "grid";
+        p.style.gridTemplateColumns = "repeat(" + cols[ci] + ", minmax(0,1fr))";
+        p.style.gap = "2px 14px";
+        p.style.gridAutoRows = "max-content";
+        p.style.flex = "none";
+        p.style.flexDirection = "";
+        if (past()) return;
+      }
+    }
+  }
+
   function fitSheet() {
+    pasBladknoppen();
     var stage = $("drawPane").querySelector(".sheet-stage");
     var box = $("sheetBox");
     if (!stage || !box) return;
     var m = bladMeta(huidigBlad());
+    var grid = $("stage");
+    if (grid) grid.style.gridTemplateColumns = "";
+
     var aw = stage.clientWidth, ah = stage.clientHeight;
     if (!aw || !ah) return;
-    var ratio = m.w / m.h;
-    var w = aw, h = aw / ratio;
-    if (h > ah) { h = ah; w = ah * ratio; }
-    box.style.width = Math.floor(w) + "px";
-    box.style.height = Math.floor(h) + "px";
+
+    /* Op relatief hoge schermen krijgt de tekening meer breedte,
+       zolang het zijpaneel breed genoeg blijft voor de onderdelenlijst. */
+    var opleverOnder = state.step === 12 && window.innerWidth > 700 && window.innerHeight >= 950 && window.innerWidth / window.innerHeight < 1.5;
+    if (grid && !opleverOnder && window.innerWidth > 700 && window.innerWidth / window.innerHeight < 1.5) {
+      var dp = $("drawPane"), sp = $("sidePane");
+      var dw = dp.getBoundingClientRect().width, swd = sp.getBoundingClientRect().width;
+      var minSide = state.step === 3 ? Math.max(410, window.innerWidth * .34) : Math.max(310, window.innerWidth * .28);
+      var best = tekenPlan(m, aw, ah), bestExtra = 0;
+      var maxExtra = Math.max(0, swd - minSide);
+      for (var j = 1; j <= 6; j++) {
+        var ex = maxExtra * j / 6;
+        var planJ = tekenPlan(m, aw + ex, ah);
+        if (planJ.score > best.score * 1.015) { best = planJ; bestExtra = ex; }
+      }
+      if (bestExtra > 0) {
+        grid.style.gridTemplateColumns = "minmax(0, " + Math.floor(dw + bestExtra) + "px) minmax(0, 1fr)";
+        aw = stage.clientWidth; ah = stage.clientHeight;
+      }
+    }
+
+    var plan = tekenPlan(m, aw, ah);
+    if (opleverOnder && m.uitsnede) {
+      var oc = m.uitsnede, oratio = (m.w / m.h) * oc[2] / oc[3];
+      var ow = aw, oh = aw / oratio;
+      if (oh > ah) { oh = ah; ow = ah * oratio; }
+      plan = { type: "enkel", main: { c: oc, w: ow, h: oh, schaal: ow / (oc[2] / 100) }, score: 0 };
+    }
+    var main = stage.querySelector(".sheet-main");
+    var extra = stage.querySelector(".sheet-extra");
+    var sub = stage.querySelector(".sheet-sub");
+    var notes = stage.querySelector(".sheet-notes");
+    stage.className = "sheet-stage indeling-" + plan.type;
+    zetUitsnede(box, m, plan.main.c, plan.main.w, plan.main.h);
+    main.style.width = Math.floor(plan.main.w) + "px";
+    main.style.height = Math.floor(plan.main.h) + "px";
+
+    if (plan.type !== "enkel") {
+      extra.hidden = false;
+      if (plan.type === "rechts") {
+        extra.style.width = Math.floor(Math.min(plan.extraW, 360)) + "px";
+        extra.style.height = Math.floor(plan.main.h) + "px";
+      } else {
+        // align with the main drawing, but allow full width if needed for the table
+        extra.style.width = Math.floor(plan.type === "gesplitst" ? aw : Math.max(plan.main.w, Math.min(aw, plan.main.w))) + "px";
+        extra.style.height = Math.floor(plan.extraH) + "px";
+      }
+      if (plan.type === "gesplitst") {
+        sub.hidden = false;
+        sub.style.width = Math.floor(plan.sub.w) + "px";
+        sub.style.height = Math.floor(plan.sub.h) + "px";
+        zetUitsnede(sub.querySelector(".sheet-box"), m, plan.sub.c, plan.sub.w, plan.sub.h);
+        extra.style.height = Math.floor(Math.max(plan.extraH, plan.sub.h)) + "px";
+      } else {
+        sub.hidden = true;
+      }
+      notes.hidden = !(m.notities && m.notities.length); notes.classList.toggle("ruim", plan.type === "onder" && plan.extraH > 145);
+      pasNotities(notes);
+      if (!notes.hidden && plan.type !== "rechts") {
+        for (var ni = 0; ni < 12; ni++) {
+          var np = notes.querySelector("p");
+          var nbox = notes.getBoundingClientRect();
+          var slecht = notes.scrollHeight > notes.clientHeight + 1 || np.scrollHeight > np.clientHeight + 1 || Array.prototype.some.call(np.children, function (ch) {
+            return ch.getBoundingClientRect().bottom > nbox.bottom - 2;
+          });
+          if (!slecht) break;
+          var mh = parseFloat(main.style.height), mw = parseFloat(main.style.width);
+          if (mh < 120) break;
+          var nh2 = mh - 12, factor = nh2 / mh;
+          main.style.height = Math.floor(nh2) + "px";
+          main.style.width = Math.floor(mw * factor) + "px";
+          zetUitsnede(box, m, plan.main.c, mw * factor, nh2);
+          var eh = parseFloat(extra.style.height) + 12;
+          extra.style.height = Math.floor(eh) + "px";
+          if (plan.type !== "gesplitst") extra.style.width = Math.floor(Math.max(parseFloat(extra.style.width), mw * factor)) + "px";
+          notes.classList.remove("ruim");
+          pasNotities(notes);
+        }
+      }
+    }
   }
 
   /* ---------------- voortgang ---------------- */
@@ -749,7 +1099,7 @@
     return '<div class="item plat' + (sel ? " sel" : "") + '">' +
       '<button type="button" class="item-txt"' + (it.row !== undefined ? ' data-sel="' + it.row + '"' : "") + '>' +
         '<span class="item-l1">' + (it.qty ? '<b class="qty">' + esc(it.qty) + "</b> " : "") + esc(it.label) + "</span>" +
-        (it.pid ? '<span class="item-l2"><span class="pid">' + esc(it.pid) + "</span> · " + esc(it.maat) + "</span>" : "") +
+        (it.pid ? '<span class="item-l2"><span class="pid" title="' + esc(it.pid) + '">' + esc(idBereik(it.pid)) + "</span> · " + esc(it.maat) + "</span>" : "") +
         (it.sub ? '<span class="item-l2">' + esc(it.sub) + "</span>" : "") +
       "</button>" + status + dat + "</div>";
   }
@@ -760,7 +1110,7 @@
   }
 
   function meldingHtml(n) {
-    if (n === 4) return '<div class="melding">Spouw van de HSB-wand open laten voor de elektra (stap 6). Nog geen Fraké-bekleding aanbrengen.</div>';
+    if (n === 4) return '<div class="melding">Spouw van de HSB-wand open laten voor de elektra (stap 6). Nog geen Douglas-bekleding aanbrengen.</div>';
     if (n === 5) return '<div class="melding">Plafond open laten voor de elektra in de dakspouw (stap 6). Daktrim al aanbrengen.</div>';
     if (n === 6) return '<div class="melding">Kabels en AK1-lasdozen in de open wand- en dakspouw leggen, vóór plafond en bekleding.</div>';
     if (n === 10) return '<div class="melding">Alleen de fundering wordt bij de klant gemaakt; de overkapping komt gemonteerd uit de hal.</div>';
@@ -873,10 +1223,15 @@
   function zaagPagineren() {
     var box = $("zrows");
     if (!box) return;
+    var voorFoot = $("sidePane").querySelector(".zfoot-txt");
+    if (voorFoot) {
+      voorFoot.querySelectorAll(".zpager").forEach(function (el) { el.remove(); });
+      voorFoot.insertAdjacentHTML("beforeend", ' <span class="zpager"><button type="button" class="pg">‹</button> 1/1 <button type="button" class="pg">›</button></span>');
+    }
     var rijen = Array.prototype.slice.call(box.querySelectorAll(".zrow"));
     rijen.forEach(function (el) { el.hidden = false; });
     var pages = [], cur = [], used = 0;
-    var avail = box.clientHeight;
+    var avail = box.clientHeight - 12;
     rijen.forEach(function (el) {
       var hh = el.offsetHeight + 3;
       if (cur.length && used + hh > avail) { pages.push(cur); cur = []; used = 0; }
@@ -895,7 +1250,19 @@
     state.pages[key] = p;
     rijen.forEach(function (el) { el.hidden = true; });
     (pages[p] || []).forEach(function (el) { el.hidden = false; });
+    for (var zq = 0; zq < pages.length; zq++) {
+      var zg = 0;
+      rijen.forEach(function (el) { el.hidden = pages[zq].indexOf(el) < 0; });
+      while (pages[zq].length > 1 && box.scrollHeight > box.clientHeight && zg++ < 20) {
+        var zm = pages[zq].pop(); zm.hidden = true;
+        if (zq + 1 < pages.length) pages[zq + 1].unshift(zm); else pages.push([zm]);
+      }
+    }
+    p = Math.min(p, Math.max(0, pages.length - 1));
+    state.pages[key] = p;
+    rijen.forEach(function (el) { el.hidden = !(pages[p] || []).includes(el); });
     var foot = $("sidePane").querySelector(".zfoot-txt");
+    if (foot) foot.querySelectorAll(".zpager").forEach(function (el) { el.remove(); });
     if (foot && pages.length > 1) {
       foot.insertAdjacentHTML("beforeend", ' <span class="zpager"><button type="button" class="pg" data-zpg="-1"' + (p <= 0 ? " disabled" : "") + '>‹</button> ' + (p + 1) + "/" + pages.length + ' <button type="button" class="pg" data-zpg="1"' + (p >= pages.length - 1 ? " disabled" : "") + ">›</button></span>");
     }
@@ -922,28 +1289,19 @@
   }
   function opleverPaneel() {
     var o = oplData();
-    var tab = state.oplTab;
-    var eindOk = EIND.filter(function (p) { return o.eind[p.id]; }).length;
-    var h = '<div class="opl-tabs" role="tablist"><button type="button" role="tab" class="opl-tab' + (tab === "controles" ? " on" : "") + '" data-opltab="controles">Opleverpunten &amp; foto</button>' +
-      '<button type="button" role="tab" class="opl-tab' + (tab === "handtekening" ? " on" : "") + '" data-opltab="handtekening">Handtekening &amp; export' + (o.sig ? " ✓" : "") + "</button></div>";
-    if (tab === "controles") {
-      h += '<div class="lijst opl-lijst" id="lijst" data-n="' + EIND.length + '">';
-      EIND.forEach(function (p, i) {
-        var ok = !!o.eind[p.id];
-        h += '<div class="lijst-item" data-i="' + i + '"><div class="item plat"><span class="opl-nr">' + (i + 1) + '</span><span class="item-txt"><span class="item-l1">' + esc(p.titel) + "</span></span></div></div>";
-      });
-      h += "</div>";
-      var fotos = o.fotos.map(function (f, i) {
-        return '<span class="opl-foto"><img src="' + f + '" alt="Opleverfoto ' + (i + 1) + '"><button type="button" data-foto-weg="' + i + '" aria-label="Foto ' + (i + 1) + ' verwijderen">✕</button></span>';
-      }).join("");
-      h += '<div class="opl-fotos-rij"><label class="opl-foto-knop">📷 Foto / camera<input type="file" id="oplFotoInput" accept="image/*" capture="environment" multiple hidden></label><div class="opl-fotos">' + (fotos || '<span class="opl-leeg">Nog geen foto\'s</span>') + "</div></div>";
-    } else {
-      h += '<div class="opl-sig-rij"><div class="opl-sig-kop"><span>Handtekening klant</span><button type="button" class="opl-klein" id="oplSigWis">Wissen</button></div><canvas id="oplSig" class="opl-sig" aria-label="Handtekeningvlak"></canvas></div>' +
-        '<div class="opl-velden"><label>Naam klant<input type="text" id="oplKlant" maxlength="60" value="' + esc(o.klant || "") + '" placeholder="Naam klant"></label>' +
-        '<label>Datum<input type="text" id="oplDatum" maxlength="10" value="' + esc(o.datum || vandaag()) + '" placeholder="dd-mm-jjjj"></label></div>' +
-        '<div class="opl-export"><button type="button" class="opl-exp" id="oplExpPdf">Opleverrapport (PDF)</button><button type="button" class="opl-exp sec" id="oplExpJson">Export (JSON)</button></div>';
-    }
-    return h;
+    var fotos = o.fotos.map(function (f, i) {
+      return '<span class="opl-foto"><img src="' + f + '" alt="Opleverfoto ' + (i + 1) + '"><button type="button" data-foto-weg="' + i + '" aria-label="Foto ' + (i + 1) + ' verwijderen">✕</button></span>';
+    }).join("");
+    return '<div class="side-head"><h2>Oplevering</h2><button type="button" class="qr-knop" data-videoqr="1" aria-label="QR-code video-instructie van deze stap">QR video-instructie</button></div>' +
+      '<div class="opl-vak opl-fotovak"><div class="opl-sig-kop"><span>Foto\'s</span><span class="opl-leeg">' + o.fotos.length + ' van max. 6</span></div>' +
+      (fotos ? '<div class="opl-fotos">' + fotos + '</div>' : '') +
+      '<label class="opl-foto-knop">📷 Foto / camera<input type="file" id="oplFotoInput" accept="image/*" capture="environment" multiple hidden></label></div>' +
+      '<div class="opl-sig-rij"><div class="opl-sig-kop"><span>Handtekening klant</span><button type="button" class="opl-klein" id="oplSigWis">Wissen</button></div>' +
+      '<canvas id="oplSig" class="opl-sig" aria-label="Handtekeningvlak"></canvas>' +
+      '<div class="opl-velden"><label><span class="sr">Naam klant</span><input type="text" id="oplKlant" aria-label="Naam klant" maxlength="60" value="' + esc(o.klant || "") + '" placeholder="Naam klant"></label>' +
+      '<label><span class="sr">Datum</span><input type="text" id="oplDatum" aria-label="Datum oplevering" maxlength="10" value="' + esc(o.datum || vandaag()) + '" placeholder="dd-mm-jjjj"></label></div></div>' +
+      '<div class="opl-info"><strong>' + esc(orderCode()) + ' · ' + esc(ORDERS[state.order].label) + '</strong>' +
+      '<span>Foto\'s en handtekening worden op dit apparaat bewaard. Het opleverrapport staat onder Extra.</span></div>';
   }
 
   function renderSide() {
@@ -956,8 +1314,9 @@
     $("sidePane").innerHTML = h;
     document.body.classList.toggle("stap-zaag", n === 3);
     document.body.classList.toggle("stap-inkoop", n === 1 || n === 2);
+    document.body.classList.toggle("stap-oplever", n === 12);
     if (n === 3) zaagPagineren(); else pagineer();
-    if (n === 12 && state.oplTab === "handtekening") sigInit();
+    if (n === 12) sigInit();
   }
 
   /* paginering: toon alleen de items die passen */
@@ -1034,6 +1393,10 @@
     if (rendering) return;
     rendering = true;
     try {
+      document.body.classList.toggle("stap-zaag", state.step === 3);
+      document.body.classList.toggle("stap-inkoop", state.step === 1 || state.step === 2);
+      document.body.classList.toggle("stap-oplever", state.step === 12);
+      $("stage").style.gridTemplateColumns = "";
       renderTop();
       renderProgress();
       renderDraw();
@@ -1062,8 +1425,8 @@
     var th = state.theme;
     var h = '<section class="ex-sec"><h3>PDF-downloads</h3><div class="ex-rij">' +
       '<button type="button" class="ex-btn" data-pdf="werkboekje" id="btnPdfBoek">Alle werktekeningen A4 (PDF)</button>' +
-      '<button type="button" class="ex-btn" data-pdf="elektra" id="btnPdfElek">Elektra E-01 (PDF)</button></div>' +
-      '<p class="ex-noot">Uit de Revit-vrije tekeninggenerator, ' + esc(WT.ronde || '') + '.</p></section>';
+      '<button type="button" class="ex-btn" data-pdf="elektra" id="btnPdfElek">Elektra E-01 (PDF)</button><button type="button" class="ex-btn" id="oplExpPdf">Opleverrapport (PDF)</button><button type="button" class="ex-btn" id="oplExpJson">Oplevergegevens (JSON)</button></div>' +
+      '<p class="ex-noot">Uit de tekeninggenerator, ' + esc(WT.ronde || '') + '.</p></section>';
     h += '<section class="ex-sec"><h3>Thema</h3><div class="ex-rij">' +
       [["licht", "Licht"], ["donker", "Donker"], ["contrast", "Hoog contrast"]].map(function (t) {
         return '<button type="button" class="ex-btn' + (th === t[0] ? " on" : "") + '" data-theme-set="' + t[0] + '" aria-pressed="' + (th === t[0]) + '">' + t[1] + "</button>";
@@ -1173,10 +1536,7 @@
       L.push((s.ok ? "[x] " : "[ ] ") + p.tijd + "  " + p.titel + (s.note ? "  · notitie: " + s.note : ""));
     });
     L.push("");
-    L.push("EINDCONTROLE");
-    EIND.forEach(function (p) { L.push((o.eind[p.id] ? "[x] " : "[ ] ") + p.titel); });
-    L.push("");
-    L.push("Foto's: " + o.fotos.length);
+     L.push("Foto's: " + o.fotos.length);
     L.push("Klant: " + (o.klant || "-"));
     L.push("Datum: " + (o.datum || vandaag()));
     L.push("Handtekening: " + (o.sig ? "geplaatst (zie hieronder)" : "ontbreekt"));
@@ -1303,7 +1663,6 @@
     var data = {
       order: orderCode(), revisie: revTekst(), maat: ORDERS[state.order].label,
       dagplanning: PLAN.map(function (p) { var s = o.plan[p.id] || {}; return { blok: p.titel, tijd: p.tijd, klaar: !!s.ok, notitie: s.note || "" }; }),
-      eindcontrole: EIND.map(function (p) { return { punt: p.titel, ok: !!o.eind[p.id] }; }),
       fotos: o.fotos, klant: o.klant || "", datum: o.datum || vandaag(), handtekening: o.sig || ""
     };
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "Opleverrapport-" + orderCode() + ".json");
@@ -1337,6 +1696,8 @@
     if ((t = e.target.closest("[data-theme-set]"))) { state.theme = t.getAttribute("data-theme-set"); save(); render(); return; }
     if (e.target.closest("#btnTvToggle")) { state.tv = !state.tv; save(); render(); return; }
     if (e.target.closest("#btnAiExtra")) { closeExtra(); var ab = $("btnAiCheck"); if (ab) ab.click(); return; }
+    if (e.target.closest("#oplExpPdf")) { exporteerPdf(); return; }
+    if (e.target.closest("#oplExpJson")) { exporteerJson(); return; }
     if (e.target.closest("#btnOrderQr")) { openQr("order"); return; }
     if (e.target.closest("#btnVideoQr")) { openQr("video"); return; }
     if (e.target.closest("#btnReset")) {
@@ -1374,8 +1735,11 @@
       if (state.sel !== null) toonRijInLijst(i);
       return;
     }
-    var img = e.target.closest(".revit-sheet");
-    if (img) openLightbox(img.src, img.alt);
+    var img = e.target.closest(".sheet-box");
+    if (img) {
+      var im = img.querySelector("img");
+      if (im) openLightbox(im.src, im.alt);
+    }
   });
   function toonRijInLijst(i) {
     var lijst = $("lijst");
@@ -1487,7 +1851,7 @@
 
   function openLightbox(src, alt) {
     var lb = $("revitLightbox");
-    $("revitLightboxImg").src = src; $("revitLightboxImg").alt = alt || "Revit-tekening";
+    $("revitLightboxImg").src = src; $("revitLightboxImg").alt = alt || "Werktekening";
     lb.hidden = false;
   }
   function closeLightbox() { $("revitLightbox").hidden = true; }

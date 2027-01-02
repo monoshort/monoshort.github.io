@@ -10,8 +10,8 @@ Schrijft in <app>/werktekeningen/:
   manifest.json          bladen (code, naam, png, pdf, maat), stap -> bladen, element per stap,
                          zaagregel -> blad(en), markeringen per Part_ID per blad (highlight bij tikken)
   manifest.js            zelfde inhoud als window.WT_MANIFEST (werkt ook offline / file://)
-  data-4000x3000.js      window.WT_DATA: zaaglijst uit model_loader.py (zelfde Part_IDs en maten als IFC en Z-bladen)
-  png/<CODE>.png         bladen op 220 dpi
+  data-4000x3000.js      window.WT_DATA: zaaglijst uit het IFC-bestand van de gekozen ronde (zelfde Part_IDs en maten als IFC en Z-bladen)
+  png/<CODE>.png         PNG-bladen van de generator (200 dpi in r2)
   pdf/<CODE>.pdf         vector-PDF per blad
   pdf/<bundel>.pdf       bundel van alle bladen
 """
@@ -28,7 +28,7 @@ BLADNAMEN = {
     "D-04": "Detail onderrail en funderingsbalk", "D-05": "Douglas doorsneden en profiel",
     "E-01": "Elektra plattegrond", "E-02": "Elektra 3D kabelrouting", "E-03": "Elektra achterwand hoogtes",
     "E-04": "Aansluitschema en stuklijst", "M-01": "Materiaallijst per groep",
-    "Z-01": "Zaaglijst 1/4", "Z-02": "Zaaglijst 2/4", "Z-03": "Zaaglijst 3/4", "Z-04": "Zaaglijst 4/4",
+    "Z-01": "Zaaglijst", "Z-02": "Zaaglijst", "Z-03": "Zaaglijst", "Z-04": "Zaaglijst",
 }
 
 def words(pdf):
@@ -76,109 +76,476 @@ def expand_ids(text):
             ids.add(tok)
     return ids
 
-# Codes op de bladen -> Part_IDs (uit de tabellen en labels van de generatorbladen)
-CODE_MAP = {
-    "W-03": {
-        "R01": ["HSB-A-OND"], "R02": ["HSB-A-TUS"],
-        "S01": ["HSB-A-S%02d" % i for i in range(3, 12)],
-        "S02": ["HSB-A-S01", "HSB-A-S02"],
-        "T01": "LEN566", "T02": "LENKORT",
-    },
-    "W-04": {"D01": "DOUGLAS_VOL", "D02": "DOUGLAS_PAS", "T01": "TUSSEN"},
-    "D-05": {"R01": ["HSB-A-OND"], "DHR-A": "DOUGLAS_ALL"},
-    "D-03": {"HSB-A-BOV": ["HSB-A-BOV"], "SW-A": "SW", "DAK-RA01": ["DAK-RA01"], "DHR-A": "DOUGLAS_ALL"},
-    "D-01": {"DAK-OP": "DAKOP", "BOEI-OSB": "BOEIOSB", "BOEI-PL": "BOEIPL", "DAK-B": "DAKBALK", "DAK-AH": "DAKAH", "PUI-BOV": "PUIBOV"},
-    "D-02": {"ZET-TRIM": "TRIM", "DAK-PIR": ["DAK-PIR"], "OSB-DAK": "OSB", "DAK-OP": "DAKOP"},
-    "D-04": {"PUI-OND": "PUIOND", "FND-BALK": ["FND-VOOR", "FND-LINKS", "FND-RECHTS"]},
-    "W-05": {"P01": ["PUI-V-BOV"], "P02": ["PUI-V-OND"], "P03": "PUIVG", "P04": ["PUI-V-UL", "PUI-V-UR"]},
-    "W-06": {"P01": ["PUI-L-BOV"], "P02": ["PUI-L-OND"], "P03": "PUILG", "P04": ["PUI-L-UL", "PUI-L-UR"]},
-    "W-07": {"P01": ["PUI-R-BOV"], "P02": ["PUI-R-OND"], "P03": "PUIRG", "P04": ["PUI-R-UL", "PUI-R-UR"], "HWA": ["HWA-01"], "HWA-01": ["HWA-01"]},
-}
+# Codes op de bladen -> Part_IDs
+def _sel(parts, fn):
+    return [p["part_id"] for p in parts if fn(p)]
 
-def resolve(spec, parts):
-    ids = [p["part_id"] for p in parts]
-    if isinstance(spec, list):
-        return [i for i in spec if i in ids]
-    f = {
-        "LEN566": lambda p: p["part_id"].startswith("HSB-A-T") and abs(p["lengte_mm"] - 566) < 1,
-        "LENKORT": lambda p: p["part_id"].startswith("HSB-A-T") and p["lengte_mm"] < 300,
-        "TUSSEN": lambda p: p["part_id"].startswith("HSB-A-T0"),
-        "DOUGLAS_VOL": lambda p: p["part_id"].startswith("DHR-") and abs(p["breedte_mm"] - 190) < 1,
-        "DOUGLAS_PAS": lambda p: p["part_id"].startswith("DHR-") and abs(p["breedte_mm"] - 190) >= 1,
-        "DOUGLAS_ALL": lambda p: p["part_id"].startswith("DHR-"),
-        "SW": lambda p: p["part_id"].startswith("SW-A"),
-        "DAKOP": lambda p: p["part_id"].startswith("DAK-OP"),
-        "BOEIOSB": lambda p: p["part_id"].startswith("BOEI-OSB"),
-        "BOEIPL": lambda p: p["part_id"].startswith("BOEI-PL"),
-        "DAKBALK": lambda p: re.match(r'DAK-B\d', p["part_id"]) is not None,
-        "DAKAH": lambda p: p["part_id"].startswith("DAK-AH"),
-        "PUIBOV": lambda p: p["part_id"].startswith("PUI-") and p["part_id"].endswith("BOV"),
-        "PUIOND": lambda p: p["part_id"].startswith("PUI-") and p["part_id"].endswith("OND"),
-        "TRIM": lambda p: p["part_id"].startswith("ZET-TRIM"),
-        "OSB": lambda p: p["part_id"].startswith("OSB-"),
-        "PUIVG": lambda p: p["part_id"].startswith("PUI-V-G"),
-        "PUILG": lambda p: p["part_id"].startswith("PUI-L-G"),
-        "PUIRG": lambda p: p["part_id"].startswith("PUI-R-G"),
-    }[spec]
-    return [p["part_id"] for p in parts if f(p)]
+def code_map(code, parts):
+    S = lambda fn: _sel(parts, fn)
+    pre = lambda *xs: S(lambda p: p["part_id"].startswith(xs))
+    one = lambda *xs: [p["part_id"] for p in parts if p["part_id"] in xs]
+    tus = lambda n: S(lambda p: re.match(r"HSB-A-T\d", p["part_id"]) and abs(p["lengte_mm"]-n)<1)
+    short = S(lambda p: re.match(r"HSB-A-T\d", p["part_id"]) and p["lengte_mm"]<300)
+    dhr=pre("DHR-")
+    m={}
+    if code=="W-03":
+        m={"R01":one("HSB-A-OND"),"R02":one("HSB-A-TUS"),
+           "S01-11":pre("HSB-A-S"),"S01..S11":pre("HSB-A-S"),
+           "S02+03":one("HSB-A-S02","HSB-A-S03"),"S09+10":one("HSB-A-S09","HSB-A-S10"),
+           "T01":tus(566),"T02":tus(231),"T03":tus(225)}
+    elif code=="W-04":
+        m={"P01":one("DHR-A-P01"),"P02-19":["DHR-A-P%02d"%i for i in range(2,20) if "DHR-A-P%02d"%i in dhr],
+           "P20":one("DHR-A-P20"),"D01":S(lambda p:p["part_id"].startswith("DHR-") and abs(p["breedte_mm"]-190)<1),
+           "D02":S(lambda p:p["part_id"].startswith("DHR-") and abs(p["breedte_mm"]-190)>=1)}
+    elif code=="D-05":
+        m={"R01":one("HSB-A-OND"),"DHR-A":dhr}
+    elif code=="D-03":
+        m={"R02":one("HSB-A-TUS"),"SW-A":pre("SW-A"),"DHR-A":dhr}
+    elif code=="D-01":
+        m={"DAK-OP":pre("DAK-OP"),"BOEI-OSB":pre("BOEI-OSB"),"BOEI-PL":pre("BOEI-PL"),
+           "DAK-AH":pre("DAK-AH-VOOR"),"PUI-BOV":one("PUI-V-BOV")}
+    elif code=="D-02":
+        m={"ZET-TRIM":pre("ZET-TRIM"),"OSB-DAK":S(lambda p:re.match(r"OSB-\d",p["part_id"])),"DAK-OP":one("DAK-OP-VOOR")}
+    elif code=="D-04":
+        m={"PUI-OND":one("PUI-V-OND"),"FND-BALK":one("FND-VOOR","FND-LINKS","FND-RECHTS")}
+    elif code in ("W-05","W-06","W-07"):
+        k={"W-05":"V","W-06":"L","W-07":"R"}[code]
+        P="PUI-"+k+"-"
+        m={"BOV":one(P+"BOV"),"OND":one(P+"OND"),"GLS":pre(P+"G"),"ZIJ":one(P+"UL",P+"UR"),
+           "P01":one(P+"BOV"),"P02":one(P+"OND"),"P03":pre(P+"G"),"P04":one(P+"UL",P+"UR")}
+        if code=="W-07": m["HWA"]=one("HWA-01")
+    elif code in ("E-01","E-03","E-04"):
+        m={"SP01-08":pre("ELK-SP"),"WL01-02":pre("ELK-WL"),"WL01/02":pre("ELK-WL"),
+           "WCD":pre("ELK-WCD"),"ELK-WCD":pre("ELK-WCD"),"SCH":one("ELK-SCH01")}
+        for x in parts:
+            if x["part_id"].startswith("ELK-"):
+                m[x["part_id"][4:]]=[x["part_id"]]
+    return m
+
+def segments(ws):
+    """Regels opsplitsen waar een grote horizontale witruimte tussen tekening en tabel zit."""
+    out=[]
+    for ln in lines(ws):
+        cur=[]
+        for w in ln["w"]:
+            if cur and w[0]-cur[-1][2]>14:
+                out.append(cur);cur=[]
+            cur.append(w)
+        if cur: out.append(cur)
+    return [{"w":g,"x0":min(w[0] for w in g),"x1":max(w[2] for w in g),
+             "y0":min(w[1] for w in g),"y1":max(w[3] for w in g),"t":" ".join(w[4] for w in g)} for g in out]
 
 def markers_for_sheet(code, pdf, parts):
-    ws = words(pdf)
-    lns = lines(ws)
-    known = set(p["part_id"] for p in parts)
-    mk = {}
-    def add(pid, box):
-        mk.setdefault(pid, [])
-        b = pct(box)
-        if b not in mk[pid]:
-            mk[pid].append(b)
-    # 1) letterlijke Part_IDs en bereiken in labels en tabellen (niet in de titelbalk onderaan)
-    for ln in lns:
-        if ln["y0"] > 480:
-            continue
-        txt = ln["t"]
-        ids = expand_ids(txt)
-        hit = [i for i in ids if i in known]
-        # ELK-varianten zonder prefix op E-01/E-03
-        if code in ("E-01", "E-03"):
-            for tok in re.findall(r'\b(SP01|WL01|WL02|WCD-L01|WCD-L02|WCD-H01|SCH01|CD01)\b', txt):
-                cand = "ELK-" + tok
-                if cand in known: hit.append(cand)
-            if "SP01..08" in txt.replace(" ", ""):
-                hit += ["ELK-SP%02d" % i for i in range(1, 9)]
-            if "WL01/02" in txt.replace(" ", ""):
-                hit += ["ELK-WL01", "ELK-WL02"]
-        if not hit:
-            continue
-        # tabelregel of label: hele regel markeren als hij in een tabel staat (rechts), anders alleen het label
-        box = [ln["x0"], ln["y0"], ln["x1"], ln["y1"]]
-        for pid in set(hit):
-            add(pid, box)
-    # 2) codes (R01, S01, D01, P01 ...) op W-03, W-04, details en puibladen
-    cmap = CODE_MAP.get(code, {})
-    for codekey, spec in cmap.items():
-        pids = resolve(spec, parts)
-        for ln in lns:
-            if ln["y0"] > 480:
-                continue
-            first = ln["w"][0][4].rstrip(":")
-            toks = [w[4].rstrip(":") for w in ln["w"]]
-            if codekey in toks and (first == codekey or (len(toks) > 1 and toks[0] == codekey)):
-                # alleen tabelregels (beginnen met de code) of labels "CODE: ..."
-                if first != codekey:
-                    continue
-                box = [ln["x0"], ln["y0"], ln["x1"], ln["y1"]]
-                for pid in pids:
-                    add(pid, box)
-    # 3) W-02: palen P1..P15 in de paaltabel; balken via labels
-    if code == "W-02":
-        for ln in lns:
-            t = ln["t"]
-            if "Achterbalk" in t:
-                for pid in ["FND-ACHTER"]: add(pid, [ln["x0"], ln["y0"], ln["x1"], ln["y1"]])
-            if "Glaspui-balk" in t:
-                for pid in ["FND-VOOR", "FND-LINKS", "FND-RECHTS"]: add(pid, [ln["x0"], ln["y0"], ln["x1"], ln["y1"]])
+    ws=words(pdf)
+    segs=segments(ws)
+    known=set(p["part_id"] for p in parts)
+    mk={}
+    def add(pid,box):
+        if pid not in known:return
+        b=pct(box,pad=1.5)
+        mk.setdefault(pid,[])
+        if b not in mk[pid]:mk[pid].append(b)
+
+    foot=min([w[1] for w in ws if w[4].startswith("WERKPLAATSINSTRUCTIES")] or [480])
+    cmap=code_map(code,parts)
+    if code.startswith("Z-"):
+        # Z-blad: elke tabelrij hoort bij de Part_IDs in die rij.
+        for z in read_z_tables(pdf):
+            ids=z_ids(z["Part_IDs"])
+            for pid in ids:
+                add(pid,z["box"])
+        return mk
+
+    for ln in segs:
+        if ln["y0"]<60 or ln["y0"]>=foot-2:continue
+        box=[ln["x0"],ln["y0"],ln["x1"],ln["y1"]]
+        t=ln["t"]
+        if ln["x0"]>PW*.55:
+            code0=ln["w"][0][4].rstrip(":")
+            if code0 in cmap or code0 in known:
+                for other in sorted(segs,key=lambda q:q["x0"]):
+                    if abs(other["y0"]-ln["y0"])<3 and other["x0"]>=box[2]-1 and other["x0"]-box[2]<65:
+                        box[2]=other["x1"]
+
+        for pid in expand_ids(t):
+            if pid in known:add(pid,box)
+        for w in ln["w"]:
+            tok=w[4].strip().rstrip(":;,")
+            tok=tok.strip("()")
+            hits=[]
+            if tok in known:hits.append(tok)
+            if tok in cmap:hits+=cmap[tok]
+            for pid in hits:add(pid,box)
+        if code=="W-02":
+            extra=[]
+            if "Achterbalk" in t:extra=["FND-ACHTER"]
+            elif "Alu balk" in t:extra=["FND-VOOR","FND-LINKS","FND-RECHTS"]
+            elif "Tussenpalen" in t:extra=["P%d"%i for i in range(9,16)]
+            elif "Hoekpalen" in t:extra=["P%d"%i for i in range(1,9)]
+            for pid in extra:add(pid,box)
+        if code=="W-01" and "Kolom 285" in t:
+            for p in parts:
+                if p["group"]=="Kolommen":add(p["part_id"],box)
+        low=t.lower()
+        extra=[]
+        if code=="D-01":
+            if low.startswith("panlatten"):extra=[p["part_id"] for p in parts if "boei-panlat" in p["name"].lower()]
+            elif "okoume" in low:extra=[p["part_id"] for p in parts if p["part_id"].startswith("PLAF-")]
+        elif code=="D-05":
+            if "douglas" in low and t.startswith("3."):extra=[p["part_id"] for p in parts if p["part_id"].startswith("DHR-")]
+            elif low.startswith("1. sandwichpaneel"):extra=[p["part_id"] for p in parts if p["part_id"].startswith("SW-A")]
+        elif code=="D-02" and low.startswith("epdm"):
+            extra=["EPDM-OP-VOOR","EPDM-TOP-VOOR"]
+        for pid in extra:add(pid,box)
     return mk
+
+def z_ids(text):
+    text=text.strip()
+    m=re.fullmatch(r"(.+?)(\d+)\s+t/m\s+(.+?)(\d+)\s*\((\d+)×\)",text)
+    if m and m.group(1)==m.group(3):
+        return [m.group(1)+str(n).zfill(len(m.group(2))) for n in range(int(m.group(2)),int(m.group(4))+1)]
+    return [x.strip() for x in text.split(",") if x.strip()]
+
+def hline_groups(arr, frac=.65, threshold=225):
+    import numpy as np
+    H,W=arr.shape
+    out=[]
+    for y in np.where((arr<threshold).sum(axis=1)>W*frac)[0]:
+        y=int(y)
+        if out and y-out[-1][-1]<=3:out[-1].append(y)
+        else:out.append([y])
+    return [sum(g)/len(g) for g in out]
+
+def read_z_tables(pdf, image=None):
+    import io, numpy as np
+    from PIL import Image
+    ws=words(pdf)
+    heads={}
+    for w in ws:
+        if w[4] in ("#","Fase","Groep","Onderdeel","D×B","L","St","Part_IDs") and w[4] not in heads and w[1]<150:
+            heads[w[4]]=w[0]
+    if len(heads)<8:raise ValueError("Kolomkoppen niet gevonden in "+pdf)
+    bottom=min([w[1] for w in ws if w[4].startswith("WERKPLAATSINSTRUCTIES")] or [480])
+    hy=[w for w in ws if w[4]=="Part_IDs"][0]
+    body=[w for w in ws if w[1]>hy[1]+3 and w[1]<bottom-2]
+    if image is None:
+        raw=subprocess.run(["pdftoppm","-gray","-png","-r","72","-singlefile",pdf],capture_output=True,check=True).stdout
+        image=Image.open(io.BytesIO(raw))
+    arr=np.array(image.convert("L"));H,W=arr.shape
+    ys=[y*PH/H for y in hline_groups(arr)]
+    ys=[y for y in ys if hy[1]-2<=y<=bottom]
+    cols=[("#","Fase"),("Fase","Groep"),("Groep","Onderdeel"),("Onderdeel","D×B"),("D×B","L"),("L","St"),("St","Part_IDs"),("Part_IDs",None)]
+    res=[]
+    for a,b in zip(ys,ys[1:]):
+        band=[w for w in body if a<=(w[1]+w[3])/2<b]
+        if not band:continue
+        rec={}
+        for c,n in cols:
+            cw=[w for w in band if w[0]>=heads[c]-4 and (n is None or w[0]<heads[n]-4)]
+            cw.sort(key=lambda w:(round(w[1]/3),w[0]))
+            rec[c]=" ".join(w[4] for w in cw)
+        if re.fullmatch(r"\d+",rec["#"].strip()):
+            rec["box"]=[min(w[0] for w in band),min(w[1] for w in band),max(w[2] for w in band),max(w[3] for w in band)]
+            rec["sheet"]=os.path.splitext(os.path.basename(pdf))[0]
+            res.append(rec)
+    return res
+
+def crop_regions(png,pdf):
+    """Uitsnedes in procenten [x,y,b,h]. Het volledige blad blijft beschikbaar via tikken."""
+    import numpy as np
+    from PIL import Image
+    im=Image.open(png).convert("L")
+    a=np.array(im);H,W=a.shape
+    ys,xs=np.where(a<200)
+    if not len(xs):return {"kader":[0,0,100,100],"uitsnede":[0,0,100,100]}
+    def norm(x0,y0,x1,y1,padx=.6,pady=.8):
+        x0=max(0,x0/W*100-padx);y0=max(0,y0/H*100-pady)
+        x1=min(100,x1/W*100+padx);y1=min(100,y1/H*100+pady)
+        return [round(x0,2),round(y0,2),round(x1-x0,2),round(y1-y0,2)]
+    fx0,fy0,fx1,fy1=int(xs.min()),int(ys.min()),int(xs.max()),int(ys.max())
+    kader=norm(fx0,fy0,fx1,fy1,.3,.4)
+    ws=words(pdf)
+    hs=hline_groups(a,frac=.6,threshold=180)
+    header=[y for y in hs if .06*H<y<.14*H]
+    footwords=[w for w in ws if w[4].startswith("WERKPLAATSINSTRUCTIES")]
+    fy=footwords[0][1]/PH*H if footwords else .82*H
+    footer=[y for y in hs if fy-.04*H<y<=fy+2]
+    top=(header[0]+3) if header else fy0+3
+    bottom=(footer[-1]-3) if footer else fy-3
+    left=fx0+max(8,int(W*.004));right=fx1-max(8,int(W*.004))
+
+    def bbox(x0,y0,x1,y1):
+        x0,y0,x1,y1=map(int,[x0,y0,x1,y1])
+        yy,xx=np.where(a[y0:y1,x0:x1]<200)
+        if not len(xx):return None
+        r=norm(x0+int(xx.min()),y0+int(yy.min()),x0+int(xx.max()),y0+int(yy.max()),.4,.5)
+        ax=max(r[0],x0/W*100);ay=max(r[1],y0/H*100)
+        bx=min(r[0]+r[2],x1/W*100);by=min(r[1]+r[3],y1/H*100)
+        return [round(ax,2),round(ay,2),round(bx-ax,2),round(by-ay,2)]
+
+    view=bbox(left,top,right,bottom) or kader
+
+    # De kleine aanzichttitel bovenin (bijv. "W-03 — HSB-FRAME ...") hoeft niet in de uitsnede;
+    # de app toont de bladnaam al. Zoek de witruimte direct onder die titel.
+    title_lines=[ln for ln in segments(ws) if top<=ln["y0"]/PH*H<=top+.065*H and "—" in ln["t"] and "|" in ln["t"]]
+    detail=view
+    if title_lines:
+        tb=int(max(ln["y1"] for ln in title_lines)/PH*H)+1
+        # Alleen de titel weglaten als er direct onder een lege horizontale strook is.
+        # Zo wordt nooit tekst of een maatlijn doorgesneden.
+        search_end=min(int(bottom),tb+int(.025*H))
+        free=[y for y in range(tb,search_end) if not (a[y,int(left):int(right)]<200).any()]
+        if free:
+            d=bbox(left,free[0],right,bottom)
+            if d:detail=d
+
+    notities=[]
+    for ln in segments(ws):
+        if ln["y0"]/PH*H>=fy-1 and ln["x0"]<W/W*PW*.47 and not ln["t"].startswith("WERKPLAATSINSTRUCTIES"):
+            notities.append((ln["y0"],re.sub(r"^\d+\.\s*","",ln["t"])))
+    notities=[t for _,t in sorted(notities)]
+
+    # Zoek een verticale witruimte die de hoofdtekening scheidt van een tabel rechts.
+    delen=[]
+    dx0=max(left,detail[0]/100*W);dy0=max(top,detail[1]/100*H)
+    dx1=min(right,(detail[0]+detail[2])/100*W);dy1=min(bottom,(detail[1]+detail[3])/100*H)
+    sub=a[int(dy0):int(dy1),int(dx0):int(dx1)]<200
+    gaps=[];st=None
+    if sub.size:
+        occ=sub.any(axis=0)
+        for i,v in enumerate(occ):
+            if not v and st is None:st=i
+            if v and st is not None:
+                if i-st>=.008*W:gaps.append((int(dx0)+st,int(dx0)+i))
+                st=None
+    candidates=[g for g in gaps if .42*W<(g[0]+g[1])/2<.86*W]
+    if candidates and not os.path.basename(pdf).startswith(("Z-","M-")):
+        # kies de breedste scheiding
+        g=max(candidates,key=lambda g:g[1]-g[0])
+        cut=(g[0]+g[1])/2
+        l=bbox(left,dy0,cut,bottom);r=bbox(cut,dy0,right,bottom)
+        if l and r:delen=[l,r]
+
+    if not delen and not os.path.basename(pdf).startswith(("Z-","M-")):
+        # Sommige tabellen grenzen direct aan de tekening. Zoek het tabelkopje rechts.
+        heads=[]
+        for ln in segments(ws):
+            if top<=ln["y0"]/PH*H<=bottom and ln["x0"]>.55*PW and (ln["t"].startswith("Zaaglijst") or ln["t"] in ("Onderdelen","Kenmerk","Posities (mm)","Afschot per balk")):
+                heads.append(ln)
+        if heads:
+            hx=min(ln["x0"] for ln in heads)/PW*W
+            # zoek de verticale tabellijn net links van of nabij het kopje
+            best=None
+            for x in range(int(hx-.025*W),int(hx+.003*W)):
+                cnt=int((a[int(top):int(bottom),x]<200).sum())
+                if best is None or cnt>best[0]:best=(cnt,x)
+            cut=(best[1]-2) if best and best[0]>.08*H else hx-.004*W
+            # controleer: de hoofdtekening mag niet doormidden worden gesneden
+            col=a[int(dy0):int(dy1),int(cut)]<200
+            if col.sum()<max(4,.03*(dy1-dy0)):
+                l=bbox(left,dy0,cut,bottom);r=bbox(cut,dy0,right,bottom)
+                if l and r:delen=[l,r]
+
+    notes=bbox(left,bottom+4, W*.468, fy1-3)
+    return {"kader":kader,"uitsnede":detail,"notities":notities,"delen":delen,"notitievlak":notes}
+
+def read_ifc(path):
+    """Lees Pset_TuinoverkappingTwente rechtstreeks uit het IFC-STEP-bestand."""
+    text=open(path,encoding="utf-8").read()
+    props={}
+    for m in re.finditer(r"#(\d+)\s*=\s*IFCPROPERTYSINGLEVALUE\('([^']*)'.*?,\s*IFC\w+\((.*?)\)\s*,\s*\$\s*\)\s*;",text):
+        props[m.group(1)]=(m.group(2),m.group(3))
+    out={}
+    dup=[]
+    for m in re.finditer(r"IFCPROPERTYSET\([^;]*?'Pset_TuinoverkappingTwente'[^;]*?\((#\d+(?:\s*,\s*#\d+)*)\)\s*\)\s*;",text):
+        ps={}
+        for ref in re.findall(r"#(\d+)",m.group(1)):
+            if ref in props:
+                k,v=props[ref]
+                if v.startswith("'") and v.endswith("'"):
+                    v=v[1:-1].replace("''","'")
+                    v=re.sub(r"\\X2\\([0-9A-Fa-f]+)\\X0\\",lambda q:bytes.fromhex(q.group(1)).decode("utf-16-be"),v)
+                    v=re.sub(r"\\X\\([0-9A-Fa-f]{2})",lambda q:chr(int(q.group(1),16)),v)
+                ps[k]=v
+        pid=ps.get("Part_ID")
+        if pid:
+            if pid in out:dup.append(pid)
+            out[pid]=ps
+    return out,dup
+
+def verify_data(src,rows,images=None):
+    """Vergelijk de zaaglijst van de app met IFC en alle Z-bladen."""
+    ifc,dup=read_ifc(os.path.join(src,"overkapping-4000x3000.ifc"))
+    errs=[];rounding=[]
+    seen={}
+    n=lambda v:float(str(v).replace(",","."))
+    for i,r in enumerate(rows):
+        ids=[x.strip() for x in str(r[7]).split(",") if x.strip()]
+        if len(ids)!=int(r[5]):errs.append("Regel %d: aantal %s, maar %d Part_IDs"%(i+1,r[5],len(ids)))
+        for pid in ids:
+            if pid in seen:errs.append("Dubbel in app: "+pid)
+            seen[pid]=r
+            if pid not in ifc:
+                errs.append("Niet in IFC: "+pid);continue
+            p=ifc[pid]
+            for k,v in [("Dikte_mm",r[2]),("Breedte_mm",r[3]),("Lengte_mm",r[4])]:
+                if k not in p or abs(n(p[k])-n(v))>.001:errs.append("IFC %s %s: %s != app %s"%(pid,k,p.get(k),v))
+            for k,v in [("Groep",r[0]),("Materiaal",r[8]),("Fase",r[12])]:
+                if str(p.get(k))!=str(v):errs.append("IFC %s %s: %s != app %s"%(pid,k,p.get(k),v))
+    for pid in ifc:
+        if pid not in seen:errs.append("IFC ontbreekt in app: "+pid)
+    for pid in dup:errs.append("Dubbel in IFC: "+pid)
+    zr={}
+    zcodes=sorted(glob.glob(os.path.join(src,"sheets","Z-*.pdf")))
+    for zp in zcodes:
+        c=os.path.splitext(os.path.basename(zp))[0]
+        for z in read_z_tables(zp,(images or {}).get(c)):
+            k=int(z["#"])
+            if k in zr:errs.append("Z dubbel regel %d"%k)
+            zr[k]=z
+    normal=lambda v:re.sub(r"\s+"," ",str(v)).strip()
+    for i,r in enumerate(rows):
+        z=zr.get(i+1)
+        if not z:
+            errs.append("Z ontbreekt regel %d"%(i+1));continue
+        db=z["D×B"].split("×")
+        try:vals=[n(db[0]),n(db[1]),n(z["L"]),n(z["St"])]
+        except Exception:
+            errs.append("%s regel %d niet leesbaar"%(z["sheet"],i+1));continue
+        for label,zv,av in zip(["D","B","L","St"],vals,[n(r[2]),n(r[3]),n(r[4]),n(r[5])]):
+            if abs(zv-av)>.001:
+                msg="%s regel %d (%s) %s: blad %g, app/IFC %g"%(z["sheet"],i+1,r[1],label,zv,av)
+                if label!="St" and zv==round(av):rounding.append(msg)
+                else:errs.append(msg)
+        ai=[x.strip() for x in str(r[7]).split(",") if x.strip()]
+        if z_ids(z["Part_IDs"])!=ai:errs.append("%s regel %d: Part_IDs verschillen"%(z["sheet"],i+1))
+        for c,v in [("Onderdeel",r[1]),("Groep",r[0]),("Fase",r[12])]:
+            if normal(z[c])!=normal(v):errs.append("%s regel %d %s: '%s' != '%s'"%(z["sheet"],i+1,c,z[c],v))
+    for k in zr:
+        if k>len(rows):errs.append("Z extra regel %d"%k)
+    return {"ifc":len(ifc),"app":len(seen),"regels":len(rows),"z_bladen":len(zcodes),"z_regels":len(zr),
+            "afwijkingen":errs,"afrondingen":rounding}
+
+def annotation_differences(src, rows, parts):
+    """Vergelijk de onderdelentabellen op aanzichten met de zaaglijst.
+    Dit blokkeert de synchronisatie niet; de verschillen verschijnen in de controlepagina."""
+    byid={}
+    for r in rows:
+        for pid in str(r[7]).split(","):
+            byid[pid.strip()]=r
+    num=lambda v:float(str(v).replace(",","."))
+    fmt=lambda v:("%g"%float(v)).replace(".",",")
+    dims=lambda v:"×".join(fmt(x) for x in v)
+    out=[]
+    for pdf in sorted(glob.glob(os.path.join(src,"sheets","*.pdf"))):
+        c=os.path.splitext(os.path.basename(pdf))[0]
+        if c.startswith("Z-"):continue
+        ws=words(pdf);segs=segments(ws)
+        cm=code_map(c,parts)
+        tablelines=[]
+        for ln in lines(ws):
+            rw=[w for w in ln["w"] if w[0]>=PW*.55]
+            if rw:tablelines.append({"t":" ".join(w[4] for w in rw),"x0":rw[0][0]})
+        for sg in tablelines:
+            t=sg["t"]
+            m=re.fullmatch(r"([A-Z][A-Z0-9.-]*)\s+(?:[OØø]\s*)?(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)(?:\s*[×x]\s*(\d+(?:[.,]\d+)?))?\s+(\d+)",t)
+            if not m or m.group(1) not in cm:continue
+            # alleen tabellen rechts; geen losse maatvoering
+            if sg["x0"] < PW*.55:continue
+            ids=cm[m.group(1)]
+            if not ids or ids[0] not in byid:continue
+            r=byid[ids[0]]
+            app=[float(r[2]),float(r[3]),float(r[4])]
+            if re.search(r"\s[OØø]",t) and m.group(4) is None:
+                sheet=[float(num(m.group(2))),float(num(m.group(2))),float(num(m.group(3)))]
+                label="O"+fmt(sheet[0])+"×"+fmt(sheet[2])
+            elif m.group(4) is not None:
+                sheet=[num(m.group(i)) for i in (2,3,4)]
+                label=dims(sheet)
+            else:continue
+            close=lambda x,y:abs(x-y)<.001 or (x==round(x) and round(y)==x)
+            same=close(sheet[2],app[2]) and ((close(sheet[0],app[0]) and close(sheet[1],app[1])) or (close(sheet[0],app[1]) and close(sheet[1],app[0])))
+            count=int(m.group(5))
+            if not same or count!=len(ids):
+                msg="%s %s: blad %s, %d st; app/IFC %s, %d st"%(c,m.group(1),label,count,dims(app),len(ids))
+                if msg not in out:out.append(msg)
+        full="\n".join(sg["t"] for sg in segs)
+        ak=[r for r in rows if "Attema AK1" in str(r[1])]
+        if ak and c.startswith("E-"):
+            total=sum(int(r[5]) for r in ak)
+            for ln in lines(ws):
+                m=re.search(r"Attema AK1.*?(?:\s)(\d+)\s*(?:st)?$",ln["t"])
+                if m and int(m.group(1))!=total:
+                    out.append("%s Attema AK1: blad %s st; app/IFC %d st"%(c,m.group(1),total))
+                    break
+        if c=="E-04":
+            arts={}
+            for ln in lines(ws):
+                for label in ["dubbele WCD","schakelaar zw."]:
+                    if label in ln["t"]:
+                        tail=ln["t"].split(label,1)[1]
+                        am=re.search(r"\b(\d{6,})\b",tail)
+                        if am:arts.setdefault(am.group(1),[]).append(label)
+            for art,labels in arts.items():
+                if len(labels)>1:
+                    out.append("E-04 stopcontact en schakelaar hebben hetzelfde artikelnummer %s"%art)
+        if c=="D-05":
+            r=byid.get("HSB-A-OND")
+            m=re.search(r"onderregel\s+(\d+)[×x](\d+)",full,re.I)
+            if r and m:
+                d,b=float(m.group(1)),float(m.group(2))
+                if sorted([d,b])!=sorted([float(r[2]),float(r[3])]):
+                    out.append("D-05 onderregel: blad %s×%s; app/IFC %s×%s"%(fmt(d),fmt(b),fmt(r[2]),fmt(r[3])))
+        if c=="E-03":
+            for ln in lines(ws):
+                m=re.search(r"WCD-H01\s+\d+\s+(\d+)",ln["t"])
+                r=byid.get("ELK-WCD-H01")
+                if m and r:
+                    z=re.search(r"\((\d+)\s*mm\)",str(r[1]))
+                    if z and z.group(1)!=m.group(1):
+                        out.append("E-03 hoge WCD: blad Z=%s mm; naam in app %s mm"%(m.group(1),z.group(1)))
+    return out
+
+def load_saved_model(src, app_out=None):
+    """Lees uitsluitend de opgeslagen uitvoer van de gekozen generatorronde.
+    Zo kan een later gewijzigde model_loader geen andere ronde in de app zetten."""
+    from collections import defaultdict
+    path=os.path.join(src,"overkapping-4000x3000.ifc")
+    props,dup=read_ifc(path)
+    if dup:raise SystemExit("Dubbele Part_IDs in IFC: "+", ".join(dup))
+    text=open(path,encoding="utf-8").read()
+    def dec(v):
+        v=v.replace("''","'")
+        v=re.sub(r"\\X2\\([0-9A-Fa-f]+)\\X0\\",lambda m:bytes.fromhex(m.group(1)).decode("utf-16-be"),v)
+        return re.sub(r"\\X\\([0-9A-Fa-f]{2})",lambda m:bytes.fromhex(m.group(1)).decode("latin1"),v)
+    names={}
+    for m in re.finditer(r"#\d+\s*=\s*IFC\w+\('[^']*'\s*,\s*(?:#\d+|\$)\s*,\s*'((?:[^']|'')*)'",text):
+        name=dec(m.group(1))
+        if " - " in name:
+            pid,rest=name.split(" - ",1)
+            if pid in props:names[pid]=rest
+    def n(v):
+        f=float(str(v).replace(",","."))
+        return int(f) if f.is_integer() else f
+    parts=[]
+    for pid,v in props.items():
+        if pid not in names:raise SystemExit("IFC-naam ontbreekt voor "+pid)
+        parts.append({"part_id":pid,"group":v["Groep"],"name":names[pid],"material":v["Materiaal"],
+          "dikte_mm":n(v["Dikte_mm"]),"breedte_mm":n(v["Breedte_mm"]),"lengte_mm":n(v["Lengte_mm"]),
+          "zaaghoeken":v["Zaaghoeken"],"fase":v["Fase"],"leverancier":v["Leverancier"]})
+    natural=lambda v:[int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)",str(v))]
+    grouped=defaultdict(list)
+    for q in parts:
+        key=tuple(q[k] for k in ("group","name","material","dikte_mm","breedte_mm","lengte_mm","zaaghoeken","fase","leverancier"))
+        grouped[key].append(q["part_id"])
+    rows=[]
+    for idx,(key,ids) in enumerate(sorted(grouped.items(),key=lambda kv:(kv[0][7],kv[0][0],kv[0][1],-kv[0][5])),1):
+        g,name,mat,d,b,l,ang,fase,lev=key
+        ids=sorted(ids,key=natural)
+        rows.append({"regel":idx,"groep":g,"onderdeel":name,"materiaal":mat,"dikte_mm":d,"breedte_mm":b,
+          "lengte_mm":l,"zaaghoeken":ang,"aantal":len(ids),"totaal_m":round(len(ids)*l/1000,2),
+          "fase":fase,"leverancier":lev,"part_ids":ids})
+    return {"parts":parts,"zaaglijst":rows}
 
 def main():
     ap = argparse.ArgumentParser()
@@ -186,26 +553,76 @@ def main():
     ap.add_argument("--app", required=True)
     ap.add_argument("--ronde", default="r1")
     ap.add_argument("--generator-src", default="/workspace/tuinoverkapping/werktekeningen/src")
+    ap.add_argument("--versie", help="nieuwe appversie, bijv. aitest20270102w3; werkt ?v= en de offline-cache bij")
     a = ap.parse_args()
-    sys.path.insert(0, a.generator_src)
-    import model_loader as M
-    model = M.load_model()
+    sys.dont_write_bytecode = True
+    model = load_saved_model(a.bron)
     parts = model["parts"]
+    # Elektrische botsingen staan niet altijd in het rapport. Neem ze alleen over
+    # van de huidige generator wanneer die exact bij deze opgeslagen uitvoer hoort.
+    clashes = None
+    clash_report = os.path.join(a.bron, "rapport-%s.json" % a.ronde)
+    if os.path.exists(clash_report):
+        with open(clash_report, encoding="utf-8") as f:
+            cr = json.load(f)
+        for ck in ("electrical_clashes", "elektra_botsingen"):
+            if ck in cr:
+                clashes = len(cr[ck]) if isinstance(cr[ck], list) else cr[ck]
+    if clashes is None:
+        sys.path.insert(0, a.generator_src)
+        try:
+            import model_loader as M
+            current = M.load_model()
+            same = len(current["zaaglijst"]) == len(model["zaaglijst"]) and all(
+                all(x.get(k) == y.get(k) for k in y)
+                for x, y in zip(current["zaaglijst"], model["zaaglijst"]))
+            if same and "electrical_clashes" in current:
+                clashes = len(current["electrical_clashes"] or [])
+        except Exception as ex:
+            print("Huidige model_loader niet gebruikt:", ex)
+    previous_manifest = os.path.join(a.app, "werktekeningen", "manifest.json")
+    previous_ifc = os.path.join(a.app, "werktekeningen", "overkapping-4000x3000.ifc")
+    if clashes is None and os.path.exists(previous_manifest) and os.path.exists(previous_ifc):
+        with open(previous_ifc, "rb") as f1, open(os.path.join(a.bron, "overkapping-4000x3000.ifc"), "rb") as f2:
+            if f1.read() == f2.read():
+                with open(previous_manifest, encoding="utf-8") as f:
+                    prev = json.load(f)
+                if prev.get("ronde") == a.ronde:
+                    clashes = (prev.get("rapport") or {}).get("elektra_botsingen")
+    model["elektra_botsingen"] = clashes
     out = os.path.join(a.app, "werktekeningen")
     os.makedirs(os.path.join(out, "png"), exist_ok=True)
     os.makedirs(os.path.join(out, "pdf"), exist_ok=True)
     codes = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(a.bron, "sheets", "*.pdf")))
+    zcodes = [c for c in codes if c.startswith("Z-")]
+    for i, c in enumerate(zcodes):
+        BLADNAMEN[c] = "Zaaglijst %d/%d" % (i + 1, len(zcodes))
+    # verwijder gegenereerde bladen en bundels van een vorige ronde die deze ronde niet meer bestaan
+    bundle_now = sorted(glob.glob(os.path.join(a.bron, "Tuinoverkapping-Twente-Werktekeningen-*.pdf")))
+    for old in glob.glob(os.path.join(out, "png", "*.png")) + glob.glob(os.path.join(out, "pdf", "*.pdf")):
+        base = os.path.basename(old)
+        stem = os.path.splitext(base)[0]
+        if stem in codes:
+            continue
+        if bundle_now and base == os.path.basename(bundle_now[0]):
+            continue
+        os.remove(old)
     bladen = []
     markers = {}
     for c in codes:
         src_pdf = os.path.join(a.bron, "sheets", c + ".pdf")
         shutil.copy2(src_pdf, os.path.join(out, "pdf", c + ".pdf"))
         png = os.path.join(out, "png", c + ".png")
-        subprocess.run(["pdftoppm", "-png", "-r", str(DPI), "-singlefile", src_pdf, png[:-4]], check=True)
+        src_png = os.path.join(a.bron, "png", c + ".png")
+        if os.path.exists(src_png):
+            shutil.copy2(src_png, png)
+        else:
+            subprocess.run(["pdftoppm", "-png", "-r", str(DPI), "-singlefile", src_pdf, png[:-4]], check=True)
         from PIL import Image
         w, h = Image.open(png).size
         bladen.append({"code": c, "naam": BLADNAMEN.get(c, c), "png": "werktekeningen/png/%s.png" % c,
                        "pdf": "werktekeningen/pdf/%s.pdf" % c, "w": w, "h": h})
+        bladen[-1].update(crop_regions(png, src_pdf))
         markers[c] = markers_for_sheet(c, src_pdf, parts)
     bundle = sorted(glob.glob(os.path.join(a.bron, "Tuinoverkapping-Twente-Werktekeningen-*.pdf")))
     bundle_name = os.path.basename(bundle[0]) if bundle else None
@@ -227,19 +644,61 @@ def main():
             bew = "Haaks / haaks"
         rows.append([z["groep"], z["onderdeel"], z["dikte_mm"], z["breedte_mm"], z["lengte_mm"], z["aantal"], z["totaal_m"],
                      ", ".join(z["part_ids"]), z["materiaal"], "", bew, z["leverancier"], z["fase"], z["regel"]])
-    data = {"bron": "werktekeningen/src/model_loader.py", "ronde": a.ronde, "order": "4000x3000",
+    data = {"bron": "overkapping-4000x3000.ifc", "ronde": a.ronde, "order": "4000x3000",
             "zaaglijst": rows,
             "parts": {p["part_id"]: {"groep": p["group"], "naam": p["name"], "d": p["dikte_mm"], "b": p["breedte_mm"], "l": p["lengte_mm"]} for p in parts}}
     with open(os.path.join(out, "data-4000x3000.js"), "w", encoding="utf-8") as f:
-        f.write("/* Gegenereerd door sync-werktekeningen.py uit werktekeningen/src/model_loader.py (%s). Niet met de hand aanpassen. */\n" % a.ronde)
+        f.write("/* Gegenereerd door sync-werktekeningen.py uit het IFC-bestand van de gekozen ronde (%s). Niet met de hand aanpassen. */\n" % a.ronde)
         f.write("window.WT_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
 
+    controles = verify_data(a.bron, rows)
+    if controles["afwijkingen"]:
+        print(json.dumps(controles["afwijkingen"], ensure_ascii=False, indent=1))
+        raise SystemExit("Controle mislukt: zaaglijst wijkt af van IFC of Z-bladen.")
+    print("controle IFC/Z:", controles["ifc"], "IFC-onderdelen,", controles["app"], "app-onderdelen,",
+          controles["z_regels"], "Z-regels, 0 afwijkingen;", len(controles["afrondingen"]), "afrondingen op Z-bladen")
+
+    rapport_path = os.path.join(a.bron, "rapport-%s.json" % a.ronde)
+    if not os.path.exists(rapport_path):
+        found = sorted(glob.glob(os.path.join(a.bron, "rapport-*.json")))
+        rapport_path = found[-1] if found else ""
+    rapport = None
+    if rapport_path:
+        with open(rapport_path, encoding="utf-8") as f:
+            rr = json.load(f)
+        qi = rr.get("ifc", {})
+        qd = rr.get("dxf", {})
+        rapport = {
+            "bestand": os.path.basename(rapport_path), "ronde": rr.get("round", a.ronde),
+            "bladen": rr.get("sheet_count", len(bladen)), "dpi": rr.get("dpi"),
+            "ifc": {k: qi.get(k) for k in ["schema", "created_elements", "ifc_elements_readback", "zaaglijst_total_qty", "exact_match", "validation_errors"]},
+            "dxf": {k: qd.get(k) for k in ["dxf_version", "entities", "audit_errors"]},
+            "samenvatting": rr.get("summary", {}),
+            "kleinste_tekst_mm": min([q.get("min_visible_cap_mm") for q in rr.get("quality_checks", []) if q.get("min_visible_cap_mm") is not None] or [0]),
+            "cross_sheet_errors": len(rr.get("cross_sheet_errors", []) or []),
+        }
+        shutil.copy2(rapport_path, os.path.join(out, "rapport.json"))
+    rapport = rapport or {}
+    rapport["elektra_botsingen"] = model.get("elektra_botsingen")
+
     manifest = {
-        "bron": "Revit-vrije tekeninggenerator", "ronde": a.ronde, "datum": "02-01-2027", "dpi": DPI,
+        "bron": "Revit-vrije tekeninggenerator", "ronde": a.ronde, "datum": __import__("datetime").date.today().strftime("%d-%m-%Y"), "dpi": DPI,
         "bundel": ("werktekeningen/pdf/" + bundle_name) if bundle_name else None,
         "bladen": bladen,
         "markeringen": markers,
+        "ifc": "werktekeningen/overkapping-4000x3000.ifc",
+        "controle": controles,
+        "rapport": rapport,
     }
+    if rapport.get("dpi"):
+        manifest["dpi"] = rapport["dpi"]
+    manifest["tekeningverschillen"] = annotation_differences(a.bron, rows, parts)
+    for verschil in manifest["tekeningverschillen"]:
+        print("Aandacht:", verschil)
+    if "rr" in locals() and rapport_path:
+        rv = rr.get("revit_version") or rr.get("revit_versie")
+        if rv:
+            manifest["revit_versie"] = str(rv)
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
     with open(os.path.join(out, "manifest.js"), "w", encoding="utf-8") as f:
@@ -250,6 +709,65 @@ def main():
     print("bladen", len(bladen), "regels", len(rows), "parts", len(ids_data))
     for c in codes:
         print(c, len(markers[c]), "onderdelen met markering")
+
+    # data.js en offline-cache meenemen, zodat een volgende ronde alleen dit script nodig heeft
+    datajs = os.path.join(a.app, "data.js")
+    if os.path.exists(datajs):
+        with open(datajs, encoding="utf-8") as f:
+            dl = f.readlines()
+        for i, line in enumerate(dl):
+            for name in ("ZAAGLIJSTEN", "ORDER_META"):
+                prefix = "window." + name + " = "
+                if line.startswith(prefix):
+                    obj = json.loads(line[len(prefix):].strip().rstrip(";"))
+                    if name == "ZAAGLIJSTEN":
+                        obj["4000x3000"] = rows
+                    else:
+                        obj["revisie"] = "generator " + a.ronde
+                        obj["datum"] = manifest["datum"]
+                        obj["bladen"] = [{"code": b["code"], "naam": b["naam"], "src": b["png"], "w": b["w"], "h": b["h"]} for b in bladen]
+                        epdf = next((b["pdf"] for b in bladen if b["code"] == "E-01"), None)
+                        zpdf = next((b["pdf"] for b in bladen if b["code"] == "Z-01"), None)
+                        obj["pdf"] = {"werkboekje": manifest["bundel"], "elektra": epdf, "zaaglijst": zpdf}
+                        obj["aantalRegels"] = len(rows)
+                        obj["aantalElektra"] = sum(int(r[5]) for r in rows if str(r[0]).startswith("Elektra"))
+                        for od in obj.get("orders", {}).values():
+                            if od.get("maat") == "4000x3000":
+                                od["revisie"] = "generator " + a.ronde
+                    dl[i] = prefix + json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + ";\n"
+        with open(datajs, "w", encoding="utf-8") as f:
+            f.writelines(dl)
+
+    swpath = os.path.join(a.app, "sw.js")
+    if os.path.exists(swpath):
+        with open(swpath, encoding="utf-8") as f:
+            sw = f.read()
+        sw = sw.replace('"./zaaglijsten.json",\n', '')
+        sw = re.sub(r'^\s*"\./werktekeningen/(?:png|pdf)/[^"]+",?\n', '', sw, flags=re.M)
+        add = ["  " + json.dumps("./" + b["png"]) + ",\n" for b in bladen]
+        if manifest["bundel"]:
+            add.append("  " + json.dumps("./" + manifest["bundel"]) + ",\n")
+        sw = sw.replace("var CORE = [\n", "var CORE = [\n" + "".join(add), 1)
+        if a.versie:
+            sw = re.sub(r'\?v=[A-Za-z0-9._-]+', "?v=" + a.versie, sw)
+            sw = re.sub(r'var CACHE = "[^"]+";', 'var CACHE = "werkplaats-' + a.versie.replace("aitest", "aitest-") + '";', sw)
+        with open(swpath, "w", encoding="utf-8") as f:
+            f.write(sw)
+    if a.versie:
+        for fn in ("index.html",):
+            fp = os.path.join(a.app, fn)
+            with open(fp, encoding="utf-8") as f:
+                tx = f.read()
+            tx = re.sub(r'\?v=[A-Za-z0-9._-]+', "?v=" + a.versie, tx)
+            tx = re.sub(r'(<b id="revStamp">)[^<]*(</b>)', lambda m: m.group(1) + "tekeningen generator " + a.ronde + m.group(2), tx)
+            with open(fp, "w", encoding="utf-8") as f:
+                f.write(tx)
+        fp = os.path.join(a.app, "app.js")
+        with open(fp, encoding="utf-8") as f:
+            tx = f.read()
+        tx = re.sub(r'var VERSIE = "[^"]+";', 'var VERSIE = "' + a.versie + '";', tx)
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(tx)
 
 if __name__ == "__main__":
     main()
