@@ -556,7 +556,18 @@
       .replace(/ wand 5 mm/, "")
       .replace(/Geanodiseerde /, "")
       .replace(/Aluminium Onderprofiel \/ Glasdrager/, "Glasdrager")
-      .replace(/ \(exact type open punt Niels\)/, " (type: open punt)");
+      .replace(/ \(exact type open punt Niels\)/, " (type: open punt)")
+      .replace(/Douglas halfhoutrabat 18x190 verticaal/, "Douglas halfhoutrabat verticaal")
+      .replace(/ \(pasplank 154mm\)/, " (pasplank)")
+      .replace(/ \(werkend 170 mm\)/, " (werkend 170)")
+      .replace(/^Vuren (\d+x\d+) /, "Vuren ")
+      .replace(/ funderingsbalk \((\d)-sporig\)/, " fund.balk $1-sp.")
+      .replace(/^WSF Schroeffundering LGT /, "WSF schroefpaal ")
+      .replace(/x3mm M24$/, "")
+      .replace(/ \(#\d+ RAL 7016 HPS\)/, "")
+      .replace(/^EMhub inbouwspot O61 mm \(zaagmaat O53 mm, IP44\)/, "EMhub inbouwspot")
+      .replace(/ \(centraaldoos dakspouw\)/, "")
+      .replace(/ \((\d+) mm\)$/, "");
   }
   function inkoopEenhedenKort() {
     var rs = rows(), out = [];
@@ -760,7 +771,7 @@
   /* Stap 1/2: geen dubbele inkooplijst in het zijpaneel; alleen per leverancier de bestel-/leverdatum en de open punten. */
   function inkoopZijpaneel(n) {
     var rs = rows();
-    var titel = n === 1 ? "Bestellen per leverancier" : "Binnenkomst per leverancier";
+    var titel = n === 1 ? "Bestellen" : "Binnenkomst";
     var h = '<div class="side-head"><h2>' + titel + '</h2><button type="button" class="qr-knop" data-videoqr="1" aria-label="QR-code video-instructie van deze stap">QR video-instructie</button></div>';
     h += meldingHtml(n);
     h += '<div class="lijst lev-datums" id="lijst">';

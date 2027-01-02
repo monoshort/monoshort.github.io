@@ -1,5 +1,5 @@
 /* Werkplaatsgids offline-cache · Tuinoverkapping Twente · tekeningen uit de Revit-vrije generator */
-var CACHE = "werkplaats-aitest-20270102w2";
+var CACHE = "werkplaats-aitest-20270102w2b";
 var CORE = [
   "./",
   "./index.html",
