@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=aitest20270102w1">
+<link rel="stylesheet" href="style.css?v=aitest20270102w2">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,7 +22,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div class="brand-text">
         <strong>Tuinoverkapping Twente</strong>
-        <span class="brand-sub">Werkplaats- &amp; Montagegids · <b id="revStamp">rev8c</b> · <span id="revOrder">TT-2026-4X3-REV8C</span></span>
+        <span class="brand-sub">Werkplaats- &amp; Montagegids · <b id="revStamp">tekeningen generator r1</b> · <span id="revOrder">TT-2026-4X3-REV8C</span></span>
       </div>
     </div>
     <div class="top-right">
@@ -34,7 +34,7 @@
   <nav class="progress" id="progress" aria-label="Voortgang in het proces"></nav>
 
   <main class="stage" id="stage">
-    <section class="draw" id="drawPane" aria-label="Revit-tekening"></section>
+    <section class="draw" id="drawPane" aria-label="Werktekening"></section>
     <aside class="side" id="sidePane" aria-label="Handelingen van deze stap"></aside>
   </main>
 
@@ -68,20 +68,19 @@
   </div>
 </div>
 
-<div class="revit-lightbox" id="revitLightbox" hidden role="dialog" aria-modal="true" aria-label="Revit-tekening vergroot">
+<div class="revit-lightbox" id="revitLightbox" hidden role="dialog" aria-modal="true" aria-label="Werktekening vergroot">
   <button type="button" class="revit-lightbox-close" id="btnLightboxClose">Sluiten ✕</button>
-  <img id="revitLightboxImg" alt="Revit-tekening">
-  <div class="revit-lightbox-cap">Direct uit Revit-export rev8c · tik om te sluiten</div>
+  <img id="revitLightboxImg" alt="Werktekening">
+  <div class="revit-lightbox-cap">Werktekening uit de tekeninggenerator · tik om te sluiten</div>
 </div>
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="data.js?v=aitest20270102w1"></script>
-<script src="revit-drawings.js?v=aitest20270102w1"></script>
-<script src="revit-drawings-1.js?v=aitest20270102w1"></script>
-<script src="revit-drawings-2.js?v=aitest20270102w1"></script>
-<script src="app.js?v=aitest20270102w1"></script>
-<script src="ai-n5-n10.js?v=aitest20270102w1"></script>
+<script src="data.js?v=aitest20270102w2"></script>
+<script src="werktekeningen/manifest.js?v=aitest20270102w2"></script>
+<script src="werktekeningen/data-4000x3000.js?v=aitest20270102w2"></script>
+<script src="app.js?v=aitest20270102w2"></script>
+<script src="ai-n5-n10.js?v=aitest20270102w2"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {

@@ -1,12 +1,19 @@
-/* Werkplaats- & Montagegids - Tuinoverkapping Twente - 3-fasen stappenproces (12 stappen) - rev8c */
+/* Werkplaats- & Montagegids - Tuinoverkapping Twente - 3-fasen stappenproces (12 stappen) - tekeningen uit de Revit-vrije generator (werktekeningen/) */
 (function () {
   "use strict";
 
   var STORE = "tt-werkplaats-ai-test-proces-v3";
-  var VERSIE = "aitest20270102w1";
+  var VERSIE = "aitest20270102w2";
   var LIVE = "https://monoshort.github.io/overkapping-werkplaats-ai-test/";
 
-  var META = window.ORDER_META || { revisie: "rev8c", datum: "27-12-2026", orders: {}, bladen: [] };
+  var META = window.ORDER_META || { revisie: "generator r1", datum: "02-01-2027", orders: {}, bladen: [] };
+  /* Tekeningen en zaaglijst komen uit de Revit-vrije generator, via werktekeningen/manifest.js en data-4000x3000.js.
+     Een nieuwe generatorronde = sync-werktekeningen.py opnieuw draaien; deze code hoeft niet te wijzigen (zie README.md). */
+  var WT = window.WT_MANIFEST || { bladen: [], markeringen: {}, ronde: "?" };
+  if (window.WT_DATA && window.WT_DATA.zaaglijst && window.ZAAGLIJSTEN) window.ZAAGLIJSTEN["4000x3000"] = window.WT_DATA.zaaglijst;
+  var BLADNAAM = {};
+  (WT.bladen || []).forEach(function (b) { BLADNAAM[b.code] = b.naam; });
+  function B(code) { return [code, BLADNAAM[code] || code]; }
   var ORDERS = {
     "4000x3000": { label: "4000 × 3000 mm", code: "TT-2026-4X3-REV8C" },
     "5000x3500": { label: "5000 × 3500 mm", code: "TT-5000x3500" }
@@ -60,20 +67,20 @@
   }
 
   var STEPS = [
-    { n: 1, fase: 1, kort: "Besteld", titel: "Besteld", bladen: [["W-13", "Materiaaloverzicht"]] },
-    { n: 2, fase: 1, kort: "Geleverd", titel: "Geleverd", bladen: [["W-13", "Materiaaloverzicht"], ["W-01", "Overzicht 3D"]] },
-    { n: 3, fase: 2, kort: "Zagen", titel: "Zagen & labelen", bladen: [] },
-    { n: 4, fase: 2, kort: "HSB-wanden", titel: "Kolommen & HSB-wanden (spouw open)", bladen: [["W-08", "Achterwand"], ["W-10", "Kolommen"]] },
-    { n: 5, fase: 2, kort: "Dak", titel: "Dakconstructie, OSB, PIR & EPDM (plafond open)", bladen: [["W-04", "Dakconstructie"], ["W-05", "Dakplaten & EPDM"], ["W-07", "Doorsneden"]] },
-    { n: 6, fase: 2, kort: "Verborgen elektra", titel: "Verborgen elektra (in wand- en dakspouw)", bladen: [["E-02", "3D elektra wand en dak"], ["E-03", "Wandelektra hoogtematen"]],
+    { n: 1, fase: 1, kort: "Besteld", titel: "Besteld", element: "Alle elementen · inkoop per leverancier", bladen: [] },
+    { n: 2, fase: 1, kort: "Geleverd", titel: "Geleverd", element: "Alle elementen · leveringen in de hal", bladen: [] },
+    { n: 3, fase: 2, kort: "Zagen", titel: "Zagen & labelen", element: "", bladen: [] },
+    { n: 4, fase: 2, kort: "HSB-wanden", titel: "Kolommen & HSB-wanden (spouw open)", element: "Element A – achterwand (HSB-frame) · kolommen LV, RV, LA, RA", bladen: [B("W-03"), B("D-03"), B("D-05")] },
+    { n: 5, fase: 2, kort: "Dak", titel: "Dakconstructie, OSB, PIR & EPDM (plafond open)", element: "Element D – dak (balklaag, dakpakket, dakrand)", bladen: [B("W-08"), B("D-01"), B("D-02"), B("D-03")] },
+    { n: 6, fase: 2, kort: "Verborgen elektra", titel: "Verborgen elektra (in wand- en dakspouw)", element: "Element A – achterwand en Element D – dak (spouwen open)", bladen: [B("E-02"), B("E-01"), B("E-03")],
       let: "Alle kabels en lasdozen in wand- en dakspouw gelegd en gecontroleerd vóór dichtzetten" },
-    { n: 7, fase: 2, kort: "Bekleding", titel: "Plafond, sandwichpanelen, bekleding, boei & zetwerk", bladen: [["W-06", "Plafondplaten"], ["W-09", "Gevels"], ["W-10", "Sandwich & kolommen"], ["W-11", "Dakrand"]] },
-    { n: 8, fase: 2, kort: "Schuifpuien", titel: "Deponti-schuifpuien (in de hal)", bladen: [["W-11", "Onderrail-detail"], ["W-09", "Gevels"]] },
-    { n: 9, fase: 2, kort: "Afwerking", titel: "Afwerking: elektra afmonteren & transportklaar maken", bladen: [["E-01", "Elektraplan"], ["E-04", "Groepenschema"]] },
-    { n: 10, fase: 3, kort: "Schroefpalen", titel: "Schroefpalen & fundering bij de klant", bladen: [["W-03", "Funderingsplan"]],
+    { n: 7, fase: 2, kort: "Bekleding", titel: "Plafond, sandwichpanelen, bekleding, boei & zetwerk", element: "Element A – achterwand (Douglas, sandwich) · plafond · boei en zetwerk", bladen: [B("W-04"), B("D-05"), B("D-03"), B("D-01"), B("D-02")] },
+    { n: 8, fase: 2, kort: "Schuifpuien", titel: "Deponti-schuifpuien (in de hal)", element: "Element B – voorwand (3-spoor) · Element C – zijwanden links en rechts (2-spoor)", bladen: [B("W-05"), B("W-06"), B("W-07"), B("D-01"), B("D-04")] },
+    { n: 9, fase: 2, kort: "Afwerking", titel: "Afwerking: elektra afmonteren & transportklaar maken", element: "Hele overkapping · elektra afmonteren en transportklaar", bladen: [B("E-04"), B("E-03"), B("E-01")] },
+    { n: 10, fase: 3, kort: "Schroefpalen", titel: "Schroefpalen & fundering bij de klant", element: "Fundering – schroefpalen P1 t/m P15 en funderingsbalken", bladen: [B("W-02"), B("D-04")],
       let: "Kruismaten max. 5 mm verschil en alles waterpas, vóór het plaatsen" },
-    { n: 11, fase: 3, kort: "Plaatsen", titel: "Overkapping plaatsen op de fundering", bladen: [["W-01", "Overzicht 3D"], ["W-03", "Funderingsplan"]] },
-    { n: 12, fase: 3, kort: "Oplevering", titel: "Oplevering aan de klant", bladen: [["W-01", "Overzicht 3D"], ["W-09", "Gevels"]] }
+    { n: 11, fase: 3, kort: "Plaatsen", titel: "Overkapping plaatsen op de fundering", element: "Hele overkapping op de fundering", bladen: [B("W-01"), B("W-09"), B("W-02")] },
+    { n: 12, fase: 3, kort: "Oplevering", titel: "Oplevering aan de klant", element: "Hele overkapping · oplevering", bladen: [B("W-01"), B("W-09")] }
   ];
 
   var EIND = [
@@ -206,16 +213,37 @@
   }
   function rows() { return (window.ZAAGLIJSTEN && window.ZAAGLIJSTEN[state.order]) || []; }
   function isRev8c() { return state.order === "4000x3000"; }
+  function bronTekst() { return "tekeningen generator " + (WT.ronde || ""); }
   function orderCode() { return ORDERS[state.order].code; }
-  function revTekst() { return isRev8c() ? (META.revisie || "rev8c") + " · " + (META.datum || "27-12-2026") : "voorbeeld · geen rev8c-export"; }
+  function revTekst() { return isRev8c() ? bronTekst() + " · " + (WT.datum || "02-01-2027") : "voorbeeld · alleen 4000 × 3000 uit de generator"; }
   function bladMeta(code) {
-    var b = META.bladen || [];
-    for (var i = 0; i < b.length; i++) if (b[i].code === code) return b[i];
-    return { code: code, naam: "", src: "tekeningen/" + code + ".png", w: 2200, h: 1557 };
+    var b = WT.bladen || [];
+    for (var i = 0; i < b.length; i++) if (b[i].code === code) return { code: code, naam: b[i].naam, src: b[i].png, pdf: b[i].pdf, w: b[i].w, h: b[i].h };
+    return { code: code, naam: "", src: "", w: 2339, h: 1654 };
   }
-  function bladSrc(src) { return (window.REVIT_SHEETS && window.REVIT_SHEETS[src]) || src; }
+  function bladSrc(src) { return src ? src + "?v=" + VERSIE : ""; }
+  function pidLijst(r) {
+    return String((r && r[7]) || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+  }
   function partOf(r) { return (r && r[7]) || ""; }
-  function bladOf(r) { return (r && r[9]) || "W-13"; }
+  /* Blad(en) van een zaagregel: uit het manifest als dat een koppeling heeft, anders op groep/Part_ID. */
+  function bladenVanRij(r) {
+    var g = r[0], o = String(r[1]), pid = String(r[7] || "").toUpperCase();
+    if (g === "Fundering") return /schroef/i.test(o) ? ["W-02"] : ["W-02", "D-04"];
+    if (g === "HSB-Wanden") return /BOV|OP\d/.test(pid) ? ["D-03", "W-03"] : ["W-03"];
+    if (g === "Kolommen") return ["W-01"];
+    if (g === "Dakconstructie") return /AH-|OP-/.test(pid) ? ["W-08", "D-01"] : (/RA01/.test(pid) ? ["W-08", "D-03"] : ["W-08", "D-01"]);
+    if (g === "Dakpakket") return /plafond/i.test(o) ? ["W-08", "D-03"] : ["D-02", "W-08"];
+    if (g === "Plaatwerk") return ["D-03"];
+    if (g === "Bekleding") return ["W-04", "D-05"];
+    if (g === "Boei") return ["D-01"];
+    if (g === "Zetwerk") return /daktrim/i.test(o) ? ["D-02"] : (/boei/i.test(o) ? ["D-01"] : ["W-09"]);
+    if (g === "HWA") return ["W-07"];
+    if (g === "Schuifpuien") return /OND$|OND,|-OND/.test(pid) ? ["D-04", "W-05"] : ["W-05", "D-01"];
+    if (/^Elektra/.test(g)) return ["E-01", "E-03"];
+    return ["W-01"];
+  }
+  function bladOf(r) { return (r && r[9]) || bladenVanRij(r)[0]; }
   function mm(v) { var n = Number(v); if (!isFinite(n)) return String(v); return (Math.round(n * 10) / 10).toString().replace(".", ","); }
   function K(k) { return state.order + ":" + k; }
   function isChk(k) { return !!state.chk[K(k)]; }
@@ -243,6 +271,8 @@
     if (/^Elektra/.test(g)) return true;
     if (g === "HWA" && /uitloop/i.test(o)) return true;
     if (/kant-en-klaar/i.test(bew)) return true;
+    // Werkafspraak: Deponti-rails en -geleiders komen op maat in het kant-en-klare schuifpuipakket (open punt Niels).
+    if (g === "Schuifpuien") return true;
     // voorbeeldorder zonder bewerkingskolom: zelfde kant-en-klare schuifpui-delen op naam
     if (!bew && g === "Schuifpuien" && /glas \d|loopsysteem|wiel|eindkap|meenemer|borstel|glasdrager|onderprofiel/i.test(o)) return true;
     return false;
@@ -320,8 +350,10 @@
   function groepOk(g) { return g.ids.every(function (i) { return isChk("z" + i); }); }
   function groepBladen(g) {
     var rs = rows(), out = [];
-    g.ids.forEach(function (i) { var b = bladOf(rs[i]); if (out.indexOf(b) < 0) out.push(b); });
-    return out;
+    g.ids.forEach(function (i) {
+      bladenVanRij(rs[i]).forEach(function (b) { if (BLADNAAM[b] && out.indexOf(b) < 0) out.push(b); });
+    });
+    return out.length ? out : ["W-01"];
   }
   function huidigeGroep() {
     var lijst = zaagLijst();
@@ -427,7 +459,7 @@
     var st = stepDef();
     if (state.step === 3) {
       var g = huidigeGroep();
-      if (!g) return "W-13";
+      if (!g) return "W-01";
       var bl = groepBladen(g);
       if (state.zblad && bl.indexOf(state.zblad) >= 0) return state.zblad;
       return bl[0];
@@ -435,38 +467,50 @@
     var k = K(state.step);
     var b = state.blad[k];
     if (b && st.bladen.some(function (x) { return x[0] === b; })) return b;
-    return st.bladen[0][0];
+    return st.bladen.length ? st.bladen[0][0] : "W-01";
   }
 
+  /* Markeringen komen uit het manifest (sync-werktekeningen.py leest de labels en tabelregels van elk blad).
+     Per Part_ID staan daar de vakjes [x, y, b, h] in procenten van het blad. */
+  function markeringen(blad, pid) {
+    var m = (WT.markeringen && WT.markeringen[blad]) || {};
+    return m[pid] || [];
+  }
+  function rijOpBlad(r, blad) {
+    return pidLijst(r).some(function (pid) { return markeringen(blad, pid).length > 0; });
+  }
   function overlaySvg(blad, selRow, klikbaar) {
     var rs = rows();
     var h = '<svg class="hl-overlay" viewBox="0 0 100 100" preserveAspectRatio="none">';
     if (klikbaar) {
       rs.forEach(function (r, i) {
-        if (bladOf(r) !== blad) return;
-        zonesVoor(r, blad).forEach(function (z) {
-          h += '<rect class="hl-zone" data-zone="' + i + '" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '"><title>' + esc(partOf(r) + " · " + r[1]) + "</title></rect>";
+        var gezien = {};
+        pidLijst(r).forEach(function (pid) {
+          markeringen(blad, pid).forEach(function (z) {
+            var zk = z.join(",");
+            if (gezien[zk]) return;
+            gezien[zk] = 1;
+            h += '<rect class="hl-zone" data-zone="' + i + '" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '"><title>' + esc(pid + " · " + r[1]) + "</title></rect>";
+          });
         });
       });
     }
     var selIds = Array.isArray(selRow) ? selRow : (selRow !== null && selRow !== undefined && rs[selRow] ? [selRow] : []);
     if (selIds.length) {
-      var r = rs[selIds[0]];
-      var gezien = {};
+      var gezien2 = {}, vakken = [];
       selIds.forEach(function (si) {
-        zonesVoor(rs[si], blad).forEach(function (z) {
-          var zk = z.join(",");
-          if (gezien[zk]) return;
-          gezien[zk] = 1;
-          h += '<rect class="hl-on" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '" rx="0.6"/>';
+        pidLijst(rs[si]).forEach(function (pid) {
+          markeringen(blad, pid).forEach(function (z) {
+            var zk = z.join(",");
+            if (gezien2[zk]) return;
+            gezien2[zk] = 1;
+            vakken.push(z);
+          });
         });
       });
-      var label = selIds.map(function (si) { return partOf(rs[si]); }).filter(Boolean).join(", ") || r[1];
-      if (label.length > 36) label = label.slice(0, 34) + "…";
-      var zz = zonesVoor(r, blad)[0] || [2, 6, 40, 4];
-      var ly = Math.max(3.4, zz[1] - 1.0);
-      h += '<g class="hl-label"><rect x="' + zz[0] + '" y="' + (ly - 3.2) + '" width="' + Math.min(60, label.length * 1.25 + 2.4) + '" height="4" rx="0.5"/>' +
-        '<text x="' + (zz[0] + 0.8) + '" y="' + (ly - 0.3) + '">' + esc(label) + "</text></g>";
+      vakken.forEach(function (z) {
+        h += '<rect class="hl-on" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '" rx="0.4"/>';
+      });
     }
     return h + "</svg>";
   }
@@ -475,9 +519,7 @@
     if (state.step === 3) {
       var g = huidigeGroep();
       if (!g) return null;
-      var blad = huidigBlad();
-      var opBlad = g.ids.filter(function (i) { return bladOf(rows()[i]) === blad; });
-      return opBlad.length ? opBlad : g.ids.slice();
+      return g.ids.slice();
     }
     return state.sel;
   }
@@ -507,37 +549,72 @@
     });
     return out;
   }
+  function inkoopKort(t) {
+    return String(t)
+      .replace(/^Deponti Fiano /, "Deponti ")
+      .replace(/ \(RAL 7016 HPS\)/g, "")
+      .replace(/ wand 5 mm/, "")
+      .replace(/Geanodiseerde /, "")
+      .replace(/Aluminium Onderprofiel \/ Glasdrager/, "Glasdrager")
+      .replace(/ \(exact type open punt Niels\)/, " (type: open punt)");
+  }
+  function inkoopEenhedenKort() {
+    var rs = rows(), out = [];
+    LEV.forEach(function (l) {
+      var idx = [];
+      rs.forEach(function (r, i) { if (levVan(r) === l.id) idx.push(i); });
+      if (!idx.length) return;
+      var stuks = idx.reduce(function (a, i) { return a + (Number(rs[i][5]) || 0); }, 0);
+      out.push({ kop: true, lev: l.id, html: '<div class="ink-h" data-lev="' + l.id + '"><h3>' + esc(l.naam) + ' <small>' + idx.length + " regels · " + stuks + " stuks</small></h3></div>" });
+      idx.forEach(function (i) {
+        var r = rs[i];
+        var kk = isInkoop(r) ? '<span class="ink-kk">kant-en-klaar</span>' : '<span class="ink-zg">zagen</span>';
+        var noot = (r[0] === "Schuifpuien" && /rail|geleider/i.test(r[1]) && !/glasdrager|borstel/i.test(r[1])) ? '<span class="ink-open">open punt Niels: op maat geleverd?</span>' : "";
+        out.push({ kop: false, lev: l.id, html: '<div class="ink-rij"><span class="ink-q">' + esc(r[5]) + '×</span><span class="ink-o">' + esc(inkoopKort(r[1])) + noot + "</span>" +
+          '<span class="ink-m">' + mm(r[2]) + " × " + mm(r[3]) + " × " + mm(r[4]) + "</span><span>" + kk + "</span></div>" });
+      });
+    });
+    return out;
+  }
+  /* Inkoopoverzicht: 3 kolommen als het vlak breed genoeg is, anders 2. Geen scroll; rest op volgende pagina. */
   function inkoopPagineren() {
     var box = $("inkoop");
     if (!box) return;
+    var nCols = box.clientWidth >= 1180 ? 3 : 2;
+    var gap = 14;
+    box.innerHTML = "";
+    for (var c = 0; c < nCols; c++) box.insertAdjacentHTML("beforeend", '<div class="ink-col"></div>');
     var cols = box.querySelectorAll(".ink-col");
-    var eenh = inkoopEenheden();
-    var colW = cols[0].clientWidth || ((box.clientWidth - 16) / 2);
+    var eenh = inkoopEenhedenKort();
+    var colW = Math.floor((box.clientWidth - gap * (nCols - 1)) / nCols);
     var meas = document.createElement("div");
     meas.className = "ink-col";
-    meas.style.cssText = "position:absolute;visibility:hidden;width:" + ((box.clientWidth - 16) / 2) + "px;left:0;top:0";
+    meas.style.cssText = "position:absolute;visibility:hidden;left:0;top:0";
     meas.style.width = colW + "px";
     box.appendChild(meas);
     eenh.forEach(function (e) { meas.insertAdjacentHTML("beforeend", e.html); });
     var hs = Array.prototype.map.call(meas.children, function (c) { return c.offsetHeight; });
     meas.remove();
     var avail = box.clientHeight - 4;
-    // vul kolom 1, dan kolom 2, dan volgende pagina; een kop blijft nooit onderaan alleen staan
-    var pages = [], col = 0, used = 0, cur = [[], []];
-    function nieuw() { pages.push(cur); cur = [[], []]; col = 0; used = 0; }
+    function leeg() { var a = []; for (var k = 0; k < nCols; k++) a.push([]); return a; }
+    var pages = [], col = 0, used = 0, cur = leeg();
+    function nieuw() { pages.push(cur); cur = leeg(); col = 0; used = 0; }
     for (var i = 0; i < eenh.length; i++) {
       var need = hs[i] + (eenh[i].kop && i + 1 < eenh.length ? hs[i + 1] : 0);
       if (used > 0 && used + need > avail) {
-        if (col === 0) { col = 1; used = 0; } else nieuw();
+        if (col < nCols - 1) { col++; used = 0; } else nieuw();
       }
-      if (eenh[i].kop && used > 0 && col === 1 && cur[1].length === 0) { /* kop bovenaan kolom */ }
       var html = eenh[i].html;
-      if (eenh[i].kop && used > 0) html = html.replace('class="ink-h"', 'class="ink-h vervolg"');
-      if (!eenh[i].kop && cur[col].length === 0 && i > 0 && !eenh[i - 1].kop && !(col === 1 && cur[0].length)) {
-        var l = LEV.filter(function (x) { return x.id === eenh[i].lev; })[0];
-        cur[col].push('<div class="ink-h vervolg"><h3>' + esc(l.naam) + " <small>(vervolg)</small></h3></div>");
+      if (!eenh[i].kop && cur[col].length === 0 && i > 0 && !eenh[i - 1].kop) {
+        var eerder = false;
+        for (var k2 = 0; k2 < col; k2++) if (cur[k2].length) eerder = true;
+        if (!eerder || col > 0) {
+          var l = LEV.filter(function (x) { return x.id === eenh[i].lev; })[0];
+          cur[col].push('<div class="ink-h vervolg"><h3>' + esc(l.naam) + " <small>(vervolg)</small></h3></div>");
+          used += 24;
+        }
       }
-      if (cur[col].length) used += 8; /* gap tussen regels */
+      if (cur[col].length) used += 8;
       cur[col].push(html);
       used += hs[i];
     }
@@ -545,11 +622,20 @@
     var key = "ink" + state.step;
     var p = Math.max(0, Math.min(state.pages[key] || 0, pages.length - 1));
     state.pages[key] = p;
-    cols[0].innerHTML = pages[p][0].join("");
-    cols[1].innerHTML = pages[p][1].join("");
-    if (!pages[p][1].length) cols[1].style.display = "none";
+    for (var k3 = 0; k3 < nCols; k3++) cols[k3].innerHTML = pages[p][k3].join("");
     var slot = $("drawPane").querySelector(".bladnaam");
-    if (slot && pages.length > 1) slot.insertAdjacentHTML("beforeend", ' <span class="zpager"><button type="button" class="pg" data-inkpg="-1"' + (p <= 0 ? " disabled" : "") + '>‹</button> ' + (p + 1) + "/" + pages.length + ' <button type="button" class="pg" data-inkpg="1"' + (p >= pages.length - 1 ? " disabled" : "") + ">›</button></span>");
+    if (slot && pages.length > 1) slot.insertAdjacentHTML("beforeend", '<span class="zpager"><button type="button" class="pg" data-inkpg="-1"' + (p <= 0 ? " disabled" : "") + '>‹</button> ' + (p + 1) + "/" + pages.length + ' <button type="button" class="pg" data-inkpg="1"' + (p >= pages.length - 1 ? " disabled" : "") + ">›</button></span>");
+  }
+
+  function elementVan(st) {
+    if (st.n === 3) {
+      var catsA = zaagCatsActief();
+      var c = catsA.some(function (x) { return x.id === state.zcat; }) ? state.zcat : (catsA[0] && catsA[0].id);
+      return { fund: "Fundering – funderingsbalken (worden bij de klant geplaatst)", hsb: "Element A – achterwand (HSB-frame) · kolommen",
+        dak: "Element D – dak (balklaag en dakrand)", plafond: "Plafond en Element A – sandwichpanelen", bekleding: "Element A – achterwand (Douglas-bekleding)",
+        boei: "Boei en zetwerk rondom", pui: "Element B/C – schuifpuien", elektra: "Elektra" }[c] || "Alle elementen";
+    }
+    return st.element || "";
   }
 
   function renderDraw() {
@@ -559,34 +645,42 @@
     var sel = geselecteerdeRij();
     var rs = rows();
     var sw = "";
-    if (state.step !== 3 && st.bladen.length > 1) {
-      sw = '<div class="blad-sw" role="tablist" aria-label="Bladen van deze stap">' + st.bladen.map(function (b) {
-        return '<button type="button" role="tab" class="blad-sw-btn' + (b[0] === blad ? " on" : "") + '" data-blad="' + b[0] + '" aria-selected="' + (b[0] === blad) + '"><b>' + b[0] + "</b> " + esc(b[1]) + "</button>";
-      }).join("") + "</div>";
-    } else if (state.step === 3) {
+    var lijst = st.bladen;
+    if (state.step === 3) {
       var gg = huidigeGroep();
-      var gb = gg ? groepBladen(gg) : [];
-      if (gb.length > 1) {
-        sw = '<div class="blad-sw" role="tablist" aria-label="Bladen van deze zaagregel">' + gb.map(function (b) {
-          var bm = bladMeta(b);
-          return '<button type="button" role="tab" class="blad-sw-btn' + (b === blad ? " on" : "") + '" data-zblad="' + b + '" aria-selected="' + (b === blad) + '"><b>' + b + "</b> " + esc(bm.naam) + "</button>";
-        }).join("") + "</div>";
-      } else {
-        sw = '<div class="blad-sw single"><span class="blad-tag">Blad van deze zaagregel</span></div>';
-      }
+      lijst = (gg ? groepBladen(gg) : []).map(B);
+    }
+    if ((state.step === 1 || state.step === 2)) lijst = [];
+    if (lijst.length > 1) {
+      sw = '<div class="blad-sw" role="tablist" aria-label="Bladen van deze stap">' + lijst.map(function (b) {
+        var attr = state.step === 3 ? "data-zblad" : "data-blad";
+        return '<button type="button" role="tab" class="blad-sw-btn' + (b[0] === blad ? " on" : "") + '" ' + attr + '="' + b[0] + '" aria-selected="' + (b[0] === blad) + '"><b>' + b[0] + "</b> " + esc(b[1]) + "</button>";
+      }).join("") + "</div>";
+    } else if (state.step === 3 && lijst.length === 1) {
+      sw = '<div class="blad-sw single"><span class="blad-tag"><b>' + lijst[0][0] + "</b> " + esc(lijst[0][1]) + "</span></div>";
     }
     var info = "Blad " + m.code + " · " + m.naam;
     var selArr = Array.isArray(sel) ? sel : (sel !== null && sel !== undefined && rs[sel] ? [sel] : []);
-    if (selArr.length) info += " · licht op: " + (selArr.map(function (si) { return partOf(rs[si]); }).filter(Boolean).join(", ") || rs[selArr[0]][1]);
-    var kop = '<div class="dhead"><h1><span class="stapnr">Stap ' + st.n + " van 12</span> · " + esc(st.titel) + '</h1><div class="bladnaam">' + esc(info) + "</div></div>";
-    if ((state.step === 1 || state.step === 2) && blad === "W-13") {
-      $("drawPane").innerHTML = kop.replace("Blad W-13 · Materiaaloverzicht", "Inkoopoverzicht uit de zaaglijst · " + revTekst()) + sw + inkoopOverzichtHtml();
+    var licht = "";
+    if (selArr.length && state.step !== 1 && state.step !== 2) {
+      var pids = [];
+      selArr.forEach(function (si) { pidLijst(rs[si]).forEach(function (p) { if (pids.indexOf(p) < 0) pids.push(p); }); });
+      var opBlad = selArr.some(function (si) { return rijOpBlad(rs[si], blad); });
+      var kort = pids.length > 4 ? pids.slice(0, 3).join(", ") + " … (" + pids.length + "×)" : pids.join(", ");
+      licht = '<span class="lichtop' + (opBlad ? "" : " niet") + '">Licht op: ' + esc(kort || rs[selArr[0]][1]) + (opBlad ? "" : " · niet apart aangegeven op dit blad") + "</span>";
+    }
+    var el = elementVan(st);
+    var kop = '<div class="dhead"><h1><span class="stapnr">Stap ' + st.n + " van 12</span> · " + esc(st.titel) + '</h1>' +
+      (el ? '<div class="element-kop">' + esc(el) + "</div>" : "") +
+      '<div class="bladnaam">' + ((state.step === 1 || state.step === 2) ? "Inkoopoverzicht uit de zaaglijst · tekeningen generator " + esc(WT.ronde || "") : esc(info)) + licht + "</div></div>";
+    if (state.step === 1 || state.step === 2) {
+      $("drawPane").innerHTML = kop + inkoopOverzichtHtml();
       inkoopPagineren();
       return;
     }
     $("drawPane").innerHTML = kop + sw +
       '<div class="sheet-stage"><div class="sheet-box" id="sheetBox" style="aspect-ratio:' + m.w + " / " + m.h + '">' +
-      '<img class="revit-sheet" id="sheetImg" src="' + bladSrc(m.src) + '" alt="Revit-blad ' + esc(m.code + " " + m.naam) + '" draggable="false">' +
+      '<img class="revit-sheet" id="sheetImg" src="' + bladSrc(m.src) + '" alt="Werktekening ' + esc(m.code + " " + m.naam) + '" draggable="false">' +
       overlaySvg(blad, sel, state.step !== 3) +
       "</div></div>";
     fitSheet();
@@ -617,7 +711,7 @@
       steps.forEach(function (s) {
         var cls = s.n === cur ? "cur" : (isDone(s.n) ? "done" : "");
         h += '<button type="button" class="dot ' + cls + '" data-goto="' + s.n + '" aria-label="Stap ' + s.n + ": " + esc(s.titel) + '"' + (s.n === cur ? ' aria-current="step"' : "") + '>' +
-          '<span class="c">' + (isDone(s.n) && s.n !== cur ? "✓" : s.n) + '</span><small>' + esc(s.kort) + "</small></button>";
+          '<span class="c">' + (isDone(s.n) && s.n !== cur ? "✓" : s.n) + '</span><small>' + esc(s.kort).replace("Verborgen elektra", "Verborgen<br>elektra") + "</small></button>";
       });
       h += "</div></div>";
       if (fi < FASES.length - 1) h += '<div class="fase-sep" aria-hidden="true"></div>';
@@ -661,6 +755,27 @@
     if (n === 10) return '<div class="melding">Alleen de fundering wordt bij de klant gemaakt; de overkapping komt gemonteerd uit de hal.</div>';
     if (n === 2) return '<div class="melding">Controleer elke levering bij binnenkomst in de hal op aantal en beschadiging.</div>';
     return "";
+  }
+
+  /* Stap 1/2: geen dubbele inkooplijst in het zijpaneel; alleen per leverancier de bestel-/leverdatum en de open punten. */
+  function inkoopZijpaneel(n) {
+    var rs = rows();
+    var titel = n === 1 ? "Bestellen per leverancier" : "Binnenkomst per leverancier";
+    var h = '<div class="side-head"><h2>' + titel + '</h2><button type="button" class="qr-knop" data-videoqr="1" aria-label="QR-code video-instructie van deze stap">QR video-instructie</button></div>';
+    h += meldingHtml(n);
+    h += '<div class="lijst lev-datums" id="lijst">';
+    LEV.forEach(function (l) {
+      var idx = [];
+      rs.forEach(function (r, i) { if (levVan(r) === l.id) idx.push(i); });
+      var stuks = idx.reduce(function (a, i) { return a + (Number(rs[i][5]) || 0); }, 0);
+      var key = (n === 1 ? "best-" : "gel-") + l.id;
+      var d = state.dat[K(key)] || "";
+      h += '<div class="lijst-item"><div class="item plat lev-rij"><span class="item-txt"><span class="item-l1">' + esc(l.naam) + '</span><span class="item-l2">' + esc(l.wie) + " · " + idx.length + " regels · " + stuks + " stuks</span></span>" +
+        '<input type="date" class="lev-datum" data-dat="' + key + '" value="' + esc(d) + '" aria-label="' + (n === 2 ? 'Leverdatum ' : 'Besteldatum ') + esc(l.naam) + '"></div></div>';
+    });
+    h += "</div>";
+    h += '<div class="letop"><b>Open punt Niels</b><span>Deponti-rails en -geleiders: op maat geleverd in het schuifpuipakket? Werkafspraak: ja, daarom staan ze bij Besteld/Geleverd en niet bij Zagen.</span></div>';
+    return h;
   }
 
   function lijstPaneel(n) {
@@ -825,9 +940,11 @@
     var h;
     if (n === 3) h = zaagPaneel();
     else if (n === 12) h = opleverPaneel();
+    else if (n === 1 || n === 2) h = inkoopZijpaneel(n);
     else h = lijstPaneel(n);
     $("sidePane").innerHTML = h;
     document.body.classList.toggle("stap-zaag", n === 3);
+    document.body.classList.toggle("stap-inkoop", n === 1 || n === 2);
     if (n === 3) zaagPagineren(); else pagineer();
     if (n === 12 && state.oplTab === "handtekening") sigInit();
   }
@@ -894,7 +1011,7 @@
   }
 
   function renderTop() {
-    $("revStamp").textContent = isRev8c() ? (META.revisie || "rev8c") : "voorbeeld";
+    $("revStamp").textContent = isRev8c() ? bronTekst() : "voorbeeld";
     $("revOrder").textContent = orderCode();
     $("orderChip").textContent = orderCode() + " · " + ORDERS[state.order].label;
     document.documentElement.setAttribute("data-theme", state.theme);
@@ -933,10 +1050,9 @@
   function renderExtra() {
     var th = state.theme;
     var h = '<section class="ex-sec"><h3>PDF-downloads</h3><div class="ex-rij">' +
-      '<button type="button" class="ex-btn" data-pdf="werkboekje" id="btnPdfBoek">A4-werkboekje (PDF)</button>' +
-      '<button type="button" class="ex-btn" data-pdf="elektra" id="btnPdfElek">Elektra A4 (PDF)</button>' +
-      '<button type="button" class="ex-btn" data-pdf="zaaglijst" id="btnPdfZaag">Zaaglijst (PDF)</button></div>' +
-      (isRev8c() ? "" : '<p class="ex-noot">De PDF\'s zijn de rev8c-set van 4000 × 3000.</p>') + "</section>";
+      '<button type="button" class="ex-btn" data-pdf="werkboekje" id="btnPdfBoek">Alle werktekeningen A4 (PDF)</button>' +
+      '<button type="button" class="ex-btn" data-pdf="elektra" id="btnPdfElek">Elektra E-01 (PDF)</button></div>' +
+      '<p class="ex-noot">Uit de Revit-vrije tekeninggenerator, ' + esc(WT.ronde || '') + '.</p></section>';
     h += '<section class="ex-sec"><h3>Thema</h3><div class="ex-rij">' +
       [["licht", "Licht"], ["donker", "Donker"], ["contrast", "Hoog contrast"]].map(function (t) {
         return '<button type="button" class="ex-btn' + (th === t[0] ? " on" : "") + '" data-theme-set="' + t[0] + '" aria-pressed="' + (th === t[0]) + '">' + t[1] + "</button>";
@@ -973,58 +1089,14 @@
   }
 
   /* ---------------- PDF ---------------- */
-  var PDF_DEFS = {
-    werkboekje: { naam: "Tuinoverkapping-Twente-Werkboekje-A4-4000x3000-rev8c.pdf", delen: ["pdf-werkboekje-1.js", "pdf-werkboekje-2.js", "pdf-werkboekje-3.js"] },
-    elektra: { naam: "Tuinoverkapping-Twente-Elektra-A4-4000x3000-rev8c.pdf", delen: ["pdf-elektra.js"] },
-    zaaglijst: { naam: "Zaaglijst-4000x3000-rev8c.pdf", delen: ["pdf-zaaglijst.js"] }
-  };
-  var pdfLoads = {}, pdfUrls = {};
-  function loadPdfPart(name) {
-    if (window.WERKPLAATS_PDF && window.WERKPLAATS_PDF[name]) return Promise.resolve(window.WERKPLAATS_PDF[name]);
-    if (!pdfLoads[name]) {
-      pdfLoads[name] = new Promise(function (resolve, reject) {
-        var s = document.createElement("script");
-        s.src = name + "?v=" + VERSIE;
-        s.async = true;
-        s.onload = function () {
-          s.remove();
-          var data = window.WERKPLAATS_PDF && window.WERKPLAATS_PDF[name];
-          if (data) resolve(data); else { delete pdfLoads[name]; reject(new Error("PDF-module leeg: " + name)); }
-        };
-        s.onerror = function () { s.remove(); delete pdfLoads[name]; reject(new Error("PDF-module niet geladen: " + name)); };
-        document.head.appendChild(s);
-      });
-    }
-    return pdfLoads[name];
-  }
-  function getPdfUrl(key) {
-    if (!pdfUrls[key]) {
-      var def = PDF_DEFS[key];
-      pdfUrls[key] = Promise.all(def.delen.map(loadPdfPart)).then(function (chunks) {
-        var bin = atob(chunks.join(""));
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        var url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-        def.delen.forEach(function (name) { delete window.WERKPLAATS_PDF[name]; delete pdfLoads[name]; });
-        return url;
-      }).catch(function (err) { delete pdfUrls[key]; throw err; });
-    }
-    return pdfUrls[key];
-  }
   function downloadPdf(key, btn) {
-    var def = PDF_DEFS[key];
-    if (btn.getAttribute("aria-busy") === "true") return;
-    btn.setAttribute("aria-busy", "true");
-    getPdfUrl(key).then(function (url) {
-      btn.removeAttribute("aria-busy");
-      var a = document.createElement("a");
-      a.href = url; a.download = def.naam;
-      document.body.appendChild(a); a.click(); a.remove();
-    }).catch(function (err) {
-      btn.removeAttribute("aria-busy");
-      console.error(err);
-      toast("De PDF kon niet worden geladen. Controleer de verbinding en probeer het opnieuw.");
-    });
+    var bundel = WT.bundel;
+    if (!bundel) { toast("De PDF van de tekeninggenerator ontbreekt."); return; }
+    var a = document.createElement("a");
+    a.href = bundel + "?v=" + VERSIE;
+    a.download = bundel.split("/").pop();
+    if (key === "elektra") { a.href = "werktekeningen/pdf/E-01.pdf?v=" + VERSIE; a.download = "E-01.pdf"; }
+    document.body.appendChild(a); a.click(); a.remove();
   }
 
   /* ---------------- handtekening ---------------- */
