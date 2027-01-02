@@ -247,10 +247,9 @@
 (function () {
   "use strict";
 
-  var ALL_SHEETS = [
-    "W-01","W-02","W-03","W-04","W-05","W-06","W-07","W-08","W-09","W-10","W-11","W-12","W-13",
-    "E-01","E-02","E-03"
-  ];
+  var ALL_SHEETS = (window.WT_MANIFEST && window.WT_MANIFEST.bladen && window.WT_MANIFEST.bladen.length)
+    ? window.WT_MANIFEST.bladen.map(function (b) { return b.code; })
+    : ["W-01","W-02","W-03","W-04","W-05","W-06","W-07","W-08","W-09","D-01","D-02","D-03","D-04","D-05","E-01","E-02","E-03","E-04","M-01","Z-01","Z-02","Z-03","Z-04"];
 
   var N10_PROMPTS = [
     {
@@ -353,7 +352,7 @@
       findings.push({ sev: "warn", blad: "E-01", titel: "EMhub Ø61 mm spot niet gevonden in zaaglijst", tekst: "Controleer of de juiste spotmaat (Ø61 mm, 4W, 2700K) op E-01 en in de zaaglijst staat." });
     }
     if (pasplanken > 0) {
-      findings.push({ sev: "info", blad: "W-10", titel: pasplanken + " pasplank(en) met schulpwerk gevonden", tekst: "Controleer de exacte werkende breedte en veerkant-schulpmaat op blad W-10 vóór het zagen." });
+      findings.push({ sev: "info", blad: "W-10", titel: pasplanken + " pasplank(en) met schulpwerk gevonden", tekst: "Controleer de exacte werkende breedte en veerkant-schulpmaat op blad D-05 vóór het zagen." });
     }
     if (badQty === 0 && badTot === 0) {
       findings.push({ sev: "ok", blad: "Alle", titel: "Aantallen & totale lengtes consistent (" + rows.length + " regels)", tekst: "Geen ongeldige aantallen of rekenverschillen gevonden in de zaaglijst." });
@@ -418,15 +417,18 @@
     document.body.appendChild(modal);
 
     var cachedRows = null;
-    var activeSheet = "W-09";
+    var activeSheet = ALL_SHEETS.indexOf("Z-01") >= 0 ? "Z-01" : ALL_SHEETS[0];
     var zoomed = false;
 
     function loadDefaultRows() {
       if (cachedRows) return Promise.resolve(cachedRows);
-      return fetch("zaaglijsten.json").then(function (r) { return r.json(); }).then(function (d) {
-        cachedRows = d["4000x3000"] || [];
-        return cachedRows;
-      }).catch(function () { return []; });
+      if (window.WT_DATA && window.WT_DATA.zaaglijst) {
+        cachedRows = window.WT_DATA.zaaglijst.map(function (r, i) {
+          return { nr: i + 1, groep: r[0], onderdeel: r[1], dikte: r[2], breedte: r[3], lengte: Number(r[4]) || 0, aantal: Number(r[5]) || 0, totaal: Number(r[6]) || 0, partIds: r[7], materiaal: r[8], blad: r[9] || "", uiteinden: r[10] || "" };
+        });
+        return Promise.resolve(cachedRows);
+      }
+      return Promise.resolve([]);
     }
 
     function renderN5(rows, sourceLabel) {
@@ -455,7 +457,7 @@
           return '<option value="' + s + '"' + (s === activeSheet ? " selected" : "") + '>' + s + ' (' + cnt + ' zaagregels)</option>';
         }).join("") +
         '</select><button type="button" class="ai-wp-b" id="n5ZoomBtn">' + (zoomed ? "Uitzoomen" : "Zoom op uitsnede") + '</button></div>' +
-        '<div class="ai-wp-crop"><img id="n5SheetImg" src="' + ((window.REVIT_SHEETS && window.REVIT_SHEETS['tekeningen/' + activeSheet + '.png']) || ('tekeningen/' + activeSheet + '.png')) + '" alt="Uitsnede blad ' + activeSheet + '" style="transform:' + (zoomed ? "scale(2.1)" : "scale(1)") + '"></div>' +
+        '<div class="ai-wp-crop"><img id="n5SheetImg" src="' + ('werktekeningen/png/' + activeSheet + '.png') + '" alt="Uitsnede blad ' + activeSheet + '" style="transform:' + (zoomed ? "scale(2.1)" : "scale(1)") + '"></div>' +
         '<div class="ai-wp-card"><strong>Gekoppelde zaagregels op ' + activeSheet + ' (' + sheetRows.length + '):</strong>' +
         (sheetRows.length
           ? '<ul style="margin:5px 0 0 16px;padding:0">' + sheetRows.map(function (r) {
@@ -521,7 +523,7 @@
       modal.querySelectorAll(".ai-wp-tab").forEach(function (t) {
         t.classList.toggle("on", t.getAttribute("data-wtab") === tab);
       });
-      if (tab === "n5") loadDefaultRows().then(function (r) { renderN5(r, "rev8c · 4000×3000"); });
+      if (tab === "n5") loadDefaultRows().then(function (r) { renderN5(r, "generator " + ((window.WT_MANIFEST && window.WT_MANIFEST.ronde) || "r1") + " · 4000×3000"); });
       else renderN10();
     }
 
