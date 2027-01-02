@@ -490,7 +490,7 @@
       var rond = C.afrondingen || [], afw = C.afwijkingen || [], open = W.tekeningverschillen || [];
       var intro = '<div class="ai-wp-card mc-intro">' +
         '<span><strong>Automatische controle van generator ' + esc(W.ronde || "") + '</strong> · ' + esc(W.datum || "") +
-        '<br>Het IFC-model van de tekeningen is teruggelezen; de modelonderdelen en de zaaglijstbladen zijn vergeleken met de zaaglijst in de app. Bron: ' + esc(R.bestand || "controlerapport") + '.</span>' +
+        '<br>Het IFC-model van de tekeningen is teruggelezen; de modelonderdelen en de zaaglijstbladen zijn vergeleken met de zaaglijst in de app.' + (C.register != null ? ' Basis: onderdelenregister (' + esc(C.register) + ' onderdelen), ook vergeleken met ' + esc(C.csv_regels) + ' regels van de zaaglijst-CSV.' : '') + ' Bron: ' + esc(R.bestand || "controlerapport") + '.</span>' +
         '<span class="ai-wp-row">' +
         (W.ifc ? '<a class="ai-wp-b" href="' + esc(W.ifc) + '" download>IFC-model downloaden</a>' : '') +
         (R.bestand ? '<a class="ai-wp-b" href="werktekeningen/rapport.json" target="_blank" rel="noopener">Controlerapport</a>' : '') +

@@ -3,7 +3,7 @@
   "use strict";
 
   var STORE = "tt-werkplaats-ai-test-proces-v3";
-  var VERSIE = "aitest20270102w3";
+  var VERSIE = "aitest20270102w4";
   var LIVE = "https://monoshort.github.io/overkapping-werkplaats-ai-test/";
 
   var META = window.ORDER_META || { revisie: "generator r1", datum: "02-01-2027", orders: {}, bladen: [] };
@@ -32,8 +32,36 @@
     { id: "epdm", naam: "EPDM & zetwerk", wie: "EPDM, daktrim, boei- en kolomzetwerk" },
     { id: "elektra", naam: "Elektramat", wie: "Spots, kabels, AK1, WCD, schakelaar" }
   ];
+  var PER_LEVERANCIER = !!(window.WT_DATA && window.WT_DATA.bron === "onderdelenregister.json");
+  function leverancierVan(r) {
+    var l = String((r && r[11]) || "").trim();
+    if (/^Deponti\b/i.test(l)) return { id: "deponti", naam: "Deponti", wie: "Deponti Fiano schuifpuien" };
+    if (l === "Eigen werkplaats Tuinoverkapping Twente") return { id: "eigen", naam: "Eigen werkplaats", wie: "Tuinoverkapping Twente" };
+    if (l === "Tuinoverkapping Twente") return { id: "eigen", naam: "Eigen werkplaats", wie: "Tuinoverkapping Twente" };
+    if (l === "Houthandel RTT") return { id: "rtt", naam: l, wie: "Hout & plaatmateriaal" };
+    if (l === "WSF Schroeffundering") return { id: "wsf", naam: l, wie: "Schroefpalen" };
+    if (l === "Elektramat") return { id: "elektra", naam: l, wie: "Elektrische onderdelen" };
+    return { id: "lev-" + (l.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "onbekend"), naam: l || "Leverancier onbekend", wie: "" };
+  }
+  var OUDE_LEV = LEV;
+  function perLeverancier() { return PER_LEVERANCIER && (!state || state.order === "4000x3000"); }
+  if (PER_LEVERANCIER) {
+    var bekendeLev = {};
+    (window.WT_DATA.zaaglijst || []).forEach(function (r) {
+      var l = leverancierVan(r);
+      bekendeLev[l.id] = l;
+    });
+    var levVolgorde = ["rtt", "eigen", "tt", "wsf", "deponti", "elektra"];
+    LEV = Object.keys(bekendeLev).map(function (k) { return bekendeLev[k]; });
+    LEV.sort(function (a, b) {
+      var x = levVolgorde.indexOf(a.id), y = levVolgorde.indexOf(b.id);
+      return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+    });
+  }
+  var REGISTER_LEV = LEV;
   function levVan(r) {
     var g = r[0], o = String(r[1]), lev = String(r[11] || "");
+    if (typeof state !== "undefined" && perLeverancier()) return leverancierVan(r).id;
     if (/^Elektra/.test(g) || /Elektramat/.test(lev)) return "elektra";
     if (g === "Schuifpuien") return "deponti";
     if (g === "Fundering" || /alumin/i.test(o) && g !== "Zetwerk") return "staal";
@@ -70,14 +98,14 @@
     { n: 1, fase: 1, kort: "Besteld", titel: "Besteld", element: "Alle elementen · inkoop per leverancier", bladen: [] },
     { n: 2, fase: 1, kort: "Geleverd", titel: "Geleverd", element: "Alle elementen · leveringen in de hal", bladen: [] },
     { n: 3, fase: 2, kort: "Zagen", titel: "Zagen & labelen", element: "", bladen: [] },
-    { n: 4, fase: 2, kort: "HSB-wanden", titel: "Kolommen & HSB-wanden (spouw open)", element: "Element A – achterwand (HSB-frame) · kolommen LV, RV, LA, RA", bladen: [B("W-03"), B("D-03"), B("D-05")] },
+    { n: 4, fase: 2, kort: "HSB-wanden", titel: "Kolommen & HSB-wanden (spouw open)", element: "Element A – achterwand · Element C – linkerwand (HSB-frames) · kolommen", bladen: WT.onderdelenregister ? [B("W-03"), B("W-06"), B("D-03"), B("D-05")] : [B("W-03"), B("D-03"), B("D-05")], let: WT.onderdelenregister ? "Linkerwand dicht: sandwich 60 + regelwerk 44×70 = 130 mm (W-06)." : "" },
     { n: 5, fase: 2, kort: "Dak", titel: "Dakconstructie, OSB, PIR & EPDM (plafond open)", element: "Element D – dak (balklaag, dakpakket, dakrand)", bladen: [B("W-08"), B("D-01"), B("D-02"), B("D-03")] },
-    { n: 6, fase: 2, kort: "Verborgen elektra", titel: "Verborgen elektra (in wand- en dakspouw)", element: "Element A – achterwand en Element D – dak (spouwen open)", bladen: [B("E-02"), B("E-01"), B("E-03")],
+    { n: 6, fase: 2, kort: "Verborgen elektra", titel: "Verborgen elektra (in wand- en dakspouw)", element: WT.onderdelenregister ? "HSB-achterwand, HSB-linkerwand en dak · spouwen open" : "Element A – achterwand en Element D – dak (spouwen open)", bladen: [B("E-02"), B("E-01"), B("E-03")],
       let: "Alle kabels en lasdozen in wand- en dakspouw gelegd en gecontroleerd vóór dichtzetten" },
-    { n: 7, fase: 2, kort: "Bekleding", titel: "Plafond, sandwichpanelen, bekleding, boei & zetwerk", element: "Element A – achterwand (Douglas, sandwich) · plafond · boei en zetwerk", bladen: [B("W-04"), B("D-05"), B("D-03"), B("D-01"), B("D-02")] },
-    { n: 8, fase: 2, kort: "Schuifpuien", titel: "Deponti-schuifpuien (in de hal)", element: "Element B – voorwand (3-spoor) · Element C – zijwanden links en rechts (2-spoor)", bladen: [B("W-05"), B("W-06"), B("W-07"), B("D-01"), B("D-04")] },
+    { n: 7, fase: 2, kort: "Bekleding", titel: "Plafond, sandwichpanelen, bekleding, boei & zetwerk", element: WT.onderdelenregister ? "Achterwand (Douglas, sandwich) · linkerwand (sandwich) · plafond · boei" : "Element A – achterwand (Douglas, sandwich) · plafond · boei en zetwerk", bladen: WT.onderdelenregister ? [B("W-04"), B("W-06"), B("D-05"), B("D-03"), B("D-01"), B("D-02")] : [B("W-04"), B("D-05"), B("D-03"), B("D-01"), B("D-02")], let: WT.onderdelenregister ? "Douglas op de linkerwand: open punt Niels. Douglas achterwand: voorlopig, niet zagen." : "" },
+    { n: 8, fase: 2, kort: "Schuifpuien", titel: "Deponti-schuifpuien (in de hal)", element: "Element B – voorwand (4-spoor) · rechterwand (3-spoor)", bladen: [B("W-05"), B("W-07"), B("D-01"), B("D-04")] },
     { n: 9, fase: 2, kort: "Afwerking", titel: "Afwerking: elektra afmonteren & transportklaar maken", element: "Hele overkapping · elektra afmonteren en transportklaar", bladen: [B("E-04"), B("E-03"), B("E-01")] },
-    { n: 10, fase: 3, kort: "Schroefpalen", titel: "Schroefpalen & fundering bij de klant", element: "Fundering – schroefpalen P1 t/m P15 en funderingsbalken", bladen: [B("W-02"), B("D-04")],
+    { n: 10, fase: 3, kort: "Schroefpalen", titel: "Schroefpalen & fundering bij de klant", element: "Fundering – schroefpalen en funderingsbalken", bladen: [B("W-02"), B("D-04")],
       let: "Kruismaten max. 5 mm verschil en alles waterpas, vóór het plaatsen" },
     { n: 11, fase: 3, kort: "Plaatsen", titel: "Overkapping plaatsen op de fundering", element: "Hele overkapping op de fundering", bladen: [B("W-01"), B("W-09"), B("W-02")] },
     { n: 12, fase: 3, kort: "Oplevering", titel: "Oplevering aan de klant", element: "Hele overkapping · oplevering", bladen: [B("W-01"), B("W-09")] }
@@ -91,6 +119,15 @@
     { id: "epdm", titel: "EPDM / HWA dicht" },
     { id: "terrein", titel: "Terrein schoon" }
   ];
+
+  if (WT.onderdelenregister) {
+    var fundPalen = (window.WT_DATA && window.WT_DATA.zaaglijst || []).filter(function (r) { return r[0] === "Fundering" && /schroef/i.test(r[1]); });
+    var aantalPalen = fundPalen.reduce(function (a, r) { return a + Number(r[5]); }, 0);
+    STEPS[7].element = "Element B – voorwand (4-spoor, 4× 900 mm) · rechterwand (3-spoor, 3× 820 mm)";
+    STEPS[7].bladen = [B("W-05"), B("W-07"), B("D-01"), B("D-04")];
+    STEPS[9].titel = aantalPalen + " schroefpalen & fundering bij de klant";
+    STEPS[9].element = aantalPalen + " schroefpalen (" + fundPalen.map(function (r) { return r[5] + "× L=" + r[4] + " mm"; }).join(" + ") + ") · 4 funderingsbalken";
+  }
 
   /* Zones in procenten van het blad: [x, y, b, h] (uit de rev8c-werkplaatsversie) */
   var ZONES = {
@@ -218,7 +255,7 @@
   function revTekst() { return isRev8c() ? bronTekst() + " · " + (WT.datum || "02-01-2027") : "voorbeeld · alleen 4000 × 3000 uit de generator"; }
   function bladMeta(code) {
     var b = WT.bladen || [];
-    for (var i = 0; i < b.length; i++) if (b[i].code === code) return { code: code, naam: b[i].naam, src: b[i].png, pdf: b[i].pdf, w: b[i].w, h: b[i].h, uitsnede: b[i].uitsnede, kader: b[i].kader, delen: b[i].delen, notities: b[i].notities };
+    for (var i = 0; i < b.length; i++) if (b[i].code === code) return { code: code, naam: b[i].naam, src: b[i].png, pdf: b[i].pdf, w: b[i].w, h: b[i].h, uitsnede: b[i].uitsnede, kader: b[i].kader, delen: b[i].delen, notities: b[i].notities, tabel: b[i].tabel, hoofd: b[i].hoofd, masker: b[i].masker, tabelKop: b[i].tabel_kop, tabelDelen: b[i].tabel_delen };
     return { code: code, naam: "", src: "", w: 2339, h: 1654 };
   }
   function bladSrc(src) { return src ? src + "?v=" + VERSIE : ""; }
@@ -248,6 +285,15 @@
   /* Blad(en) van een zaagregel: uit het manifest als dat een koppeling heeft, anders op groep/Part_ID. */
   function bladenVanRij(r) {
     var g = r[0], o = String(r[1]), pid = String(r[7] || "").toUpperCase();
+    if (WT.onderdelenregister) {
+      var links = /(?:^|,\s*)(?:HSB-L-|SW-L-|ZET-SW-OND-L)/.test(pid);
+      if (links) return ["W-06", "W-09"];
+      if (g === "Schuifpuien") {
+        var pui = /PUI-R-/.test(pid) && !/PUI-V-/.test(pid) ? ["W-07"] : (/PUI-R-/.test(pid) ? ["W-05", "W-07"] : ["W-05"]);
+        return pui.concat([/-OND/.test(pid) ? "D-04" : "D-01"]);
+      }
+      if (g === "Fundering" && /FND-LINKS|FND-ACHTER/.test(pid)) return ["W-02", "W-09"];
+    }
     if (g === "Fundering") return /schroef/i.test(o) ? ["W-02"] : ["W-02", "D-04"];
     if (g === "HSB-Wanden") return /BOV|OP\d/.test(pid) ? ["D-03", "W-03"] : ["W-03"];
     if (g === "Kolommen") return ["W-01"];
@@ -400,7 +446,14 @@
     return out;
   }
   function levSamenvatting(id) {
-    var rs = rows().filter(function (r) { return levVan(r) === id; });
+    var rs = rows().filter(function (r) {
+      if (perLeverancier()) {
+        if (id === "staal") return r[0] === "Fundering";
+        if (id === "epdm") return r[0] === "Zetwerk" || r[0] === "HWA" || /EPDM/i.test(r[1]);
+        if (id === "deponti") return r[0] === "Schuifpuien";
+      }
+      return levVan(r) === id;
+    });
     var stuks = rs.reduce(function (a, r) { return a + (Number(r[5]) || 0); }, 0);
     return rs.length + " regels · " + stuks + " stuks";
   }
@@ -422,7 +475,18 @@
       return items;
     }
     if (n === 4) {
-      rijenWaar(function (r) { return g(r) === "HSB-Wanden" || g(r) === "Kolommen"; }).forEach(function (i) { items.push(rijItem(i)); });
+      if (WT.onderdelenregister) {
+        [
+          ["kop-4-kol", "Kolommen", function (r) { return g(r) === "Kolommen"; }],
+          ["kop-4-a", "HSB-achterwand · W-03", function (r) { return g(r) === "HSB-Wanden" && !/^HSB-L-/.test(r[7]); }],
+          ["kop-4-l", "HSB-linkerwand · W-06 · dicht 130 mm", function (r) { return g(r) === "HSB-Wanden" && /^HSB-L-/.test(r[7]); }]
+        ].forEach(function (k) {
+          var ix = rijenWaar(k[2]);
+          if (!ix.length) return;
+          items.push({ key: k[0], kop: true, label: k[1] });
+          ix.forEach(function (i) { items.push(rijItem(i)); });
+        });
+      } else rijenWaar(function (r) { return g(r) === "HSB-Wanden" || g(r) === "Kolommen"; }).forEach(function (i) { items.push(rijItem(i)); });
     } else if (n === 5) {
       rijenWaar(function (r) { return g(r) === "Dakconstructie" || (g(r) === "Dakpakket" && !/plafond/i.test(r[1])) || (g(r) === "Zetwerk" && /daktrim/i.test(r[1])) || (g(r) === "HWA" && /uitloop/i.test(r[1])); })
         .forEach(function (i) { items.push(rijItem(i)); });
@@ -489,49 +553,164 @@
     return st.bladen.length ? st.bladen[0][0] : "W-01";
   }
 
-  /* Markeringen komen uit het manifest (sync-werktekeningen.py leest de labels en tabelregels van elk blad).
-     Per Part_ID staan daar de vakjes [x, y, b, h] in procenten van het blad. */
+  /* Markering = uitsluitend de geometrie van het onderdeel zelf.
+     werktekeningen/overlays/<blad>.json: { Part_ID: [[x, y], ...] } in bladpixels bij 200 dpi.
+     Een onderdeel kan ook meerdere polygonen hebben (meerdere aanzichten).
+     Zonder overlay wordt niets gemarkeerd; nooit tekstlabels. */
+  var OVERLAYS = {};
+  var overlayLaden = {};
+  var overlayMis = {};
+  var OVERLAY_META = ["dpi", "width", "height", "breedte", "hoogte", "sheet", "blad"];
+
+  function polygoonLijst(v) {
+    if (v && !Array.isArray(v) && typeof v === "object") {
+      v = v.polygons || v.polygonen || v.polygon || v.points || [];
+    }
+    if (!Array.isArray(v) || !v.length) return [];
+    var norm = function (q) {
+      if (Array.isArray(q) && q.length >= 2 && typeof q[0] === "number" && typeof q[1] === "number" && isFinite(q[0]) && isFinite(q[1])) return [q[0], q[1]];
+      if (q && typeof q === "object" && typeof q.x === "number" && typeof q.y === "number" && isFinite(q.x) && isFinite(q.y)) return [q.x, q.y];
+      return null;
+    };
+    if (norm(v[0])) {
+      var pts = v.map(norm);
+      return pts.length >= 3 && pts.every(Boolean) ? [pts] : [];
+    }
+    var uit = [];
+    v.forEach(function (x) { if (x && typeof x === "object") uit = uit.concat(polygoonLijst(x)); });
+    return uit;
+  }
+  function zetOverlay(blad, d) {
+    var out = Object.create(null);
+    if (d && typeof d === "object" && !Array.isArray(d)) {
+      ["parts", "onderdelen", "overlays"].some(function (k) {
+        if (d[k] && typeof d[k] === "object" && !Array.isArray(d[k])) { d = d[k]; return true; }
+        return false;
+      });
+      Object.keys(d).forEach(function (pid) {
+        if (pid.charAt(0) === "_" || OVERLAY_META.indexOf(pid) >= 0) return;
+        var ps = polygoonLijst(d[pid]);
+        if (ps.length) out[pid] = ps;
+      });
+    }
+    OVERLAYS[blad] = out;
+  }
+  function laadOverlay(blad) {
+    var pad = WT.overlays && WT.overlays[blad];
+    if (!pad || overlayLaden[blad]) return;
+    overlayLaden[blad] = true;
+    var klaar = function (d) {
+      zetOverlay(blad, d);
+      if (huidigBlad() === blad) vernieuwOverlays();
+    };
+    var reserv = function () {
+      if (WT.overlay_data && WT.overlay_data[blad]) klaar(WT.overlay_data[blad]);
+      else { overlayMis[blad] = true; klaar(null); }
+    };
+    if (location.protocol === "file:" || !window.fetch) { reserv(); return; }
+    fetch(pad + "?v=" + VERSIE).then(function (res) {
+      if (!res.ok) throw new Error("overlay " + res.status);
+      return res.json();
+    }).then(klaar).catch(reserv);
+  }
+  // Synchronously use the saved copy shipped with the same manifest until the JSON has loaded.
   function markeringen(blad, pid) {
-    var m = (WT.markeringen && WT.markeringen[blad]) || {};
-    return m[pid] || [];
+    if (!isRev8c() || !WT.overlays || !WT.overlays[blad]) return [];
+    if (!OVERLAYS[blad]) {
+      if (WT.overlay_data && WT.overlay_data[blad]) zetOverlay(blad, WT.overlay_data[blad]);
+      else return [];
+    }
+    return Object.prototype.hasOwnProperty.call(OVERLAYS[blad], pid) ? OVERLAYS[blad][pid] : [];
   }
   function rijOpBlad(r, blad) {
-    return pidLijst(r).some(function (pid) { return markeringen(blad, pid).length > 0; });
+    return !!r && pidLijst(r).some(function (pid) { return markeringen(blad, pid).length > 0; });
+  }
+  function stapRijen(n) {
+    var blad = huidigBlad();
+    if (n === 3) { var g = huidigeGroep(); return g ? g.ids.slice() : []; }
+    if (n === 1 || n === 2) return [];
+    if (n === 11) return rijenWaar(function (r) { return r[0] !== "Fundering"; });
+    if (n === 12) return rijenWaar(function () { return true; });
+    var res = [];
+    stapItems(n).forEach(function (it) {
+      if (it.row === undefined) return;
+      var r = rows()[it.row], ids = pidLijst(r);
+      var links = ids.length && ids.every(function (pid) { return /^(HSB-L-|SW-L-|ZET-SW-OND-L)/.test(pid); });
+      if (WT.onderdelenregister && (n === 4 || n === 7)) {
+        if (blad === "W-06" && !links) return;
+        if (blad === "W-03" && links) return;
+      }
+      res.push(it.row);
+    });
+    return res;
   }
   function overlaySvg(blad, selRow, klikbaar) {
-    var rs = rows();
-    var h = '<svg class="hl-overlay" viewBox="0 0 100 100" preserveAspectRatio="none">';
+    var rs = rows(), m = bladMeta(blad);
+    var schaal = 200 / (Number(WT.dpi) || 200);
+    var bw = Math.round(m.w * schaal), bh = Math.round(m.h * schaal);
+    if (schaal === 1) { bw = m.w; bh = m.h; }
+    var h = '<svg class="hl-overlay" data-overlay="' + esc(blad) + '" viewBox="0 0 ' + bw + " " + bh + '" preserveAspectRatio="none">';
+    var punten = function (z) { return z.map(function (q) { return q[0] + "," + q[1]; }).join(" "); };
+    var opp = function (z) {
+      var a = 0;
+      for (var i = 0; i < z.length; i++) { var q = z[i], t = z[(i + 1) % z.length]; a += q[0] * t[1] - t[0] * q[1]; }
+      return Math.abs(a / 2);
+    };
     if (klikbaar) {
+      var zones = [];
       rs.forEach(function (r, i) {
-        var gezien = {};
         pidLijst(r).forEach(function (pid) {
-          markeringen(blad, pid).forEach(function (z) {
-            var zk = z.join(",");
-            if (gezien[zk]) return;
-            gezien[zk] = 1;
-            h += '<rect class="hl-zone" data-zone="' + i + '" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '"><title>' + esc(pid + " · " + r[1]) + "</title></rect>";
-          });
+          markeringen(blad, pid).forEach(function (z) { zones.push({ i: i, pid: pid, z: z, a: opp(z), naam: r[1] }); });
         });
+      });
+      zones.sort(function (a, b) { return b.a - a.a; });
+      zones.forEach(function (q) {
+        h += '<polygon class="hl-zone" data-zone="' + q.i + '" data-pid="' + esc(q.pid) + '" points="' + punten(q.z) + '"><title>' + esc(q.pid + " · " + q.naam) + "</title></polygon>";
       });
     }
     var selIds = Array.isArray(selRow) ? selRow : (selRow !== null && selRow !== undefined && rs[selRow] ? [selRow] : []);
-    if (selIds.length) {
-      var gezien2 = {}, vakken = [];
-      selIds.forEach(function (si) {
-        pidLijst(rs[si]).forEach(function (pid) {
-          markeringen(blad, pid).forEach(function (z) {
-            var zk = z.join(",");
-            if (gezien2[zk]) return;
-            gezien2[zk] = 1;
-            vakken.push(z);
-          });
+    var gezien = {};
+    selIds.forEach(function (si) {
+      if (!rs[si]) return;
+      pidLijst(rs[si]).forEach(function (pid) {
+        if (gezien[pid]) return;
+        gezien[pid] = 1;
+        markeringen(blad, pid).forEach(function (z) {
+          h += '<polygon class="hl-on" data-pid="' + esc(pid) + '" points="' + punten(z) + '"/>';
         });
       });
-      vakken.forEach(function (z) {
-        h += '<rect class="hl-on" x="' + z[0] + '" y="' + z[1] + '" width="' + z[2] + '" height="' + z[3] + '" rx="0.4"/>';
-      });
-    }
+    });
     return h + "</svg>";
+  }
+  function tekeningSelectie() {
+    return state.step === 3 ? geselecteerdeRij() : (state.sel !== null && state.sel !== undefined ? geselecteerdeRij() : stapRijen(state.step));
+  }
+  function vernieuwOverlays() {
+    var blad = huidigBlad(), sel = tekeningSelectie();
+    document.querySelectorAll("#drawPane .hl-overlay").forEach(function (el) { el.outerHTML = overlaySvg(blad, sel, state.step !== 3); });
+    var lb = $("revitLightbox");
+    if (lb && !lb.hidden) zetLightboxOverlay();
+    var badge = document.querySelector("#drawPane .lichtop");
+    if (badge && (state.step === 3 || (state.sel !== null && state.sel !== undefined))) {
+      var nieuw = selectieBadge(blad, sel);
+      if (nieuw) badge.outerHTML = nieuw;
+    }
+  }
+  function selectieBadge(blad, sel) {
+    var rs = rows();
+    var selArr = Array.isArray(sel) ? sel : (sel !== null && sel !== undefined && rs[sel] ? [sel] : []);
+    if (!selArr.length) return "";
+    var zichtbaar = [];
+    selArr.forEach(function (si) {
+      if (rs[si]) pidLijst(rs[si]).forEach(function (pid) {
+        if (markeringen(blad, pid).length && zichtbaar.indexOf(pid) < 0) zichtbaar.push(pid);
+      });
+    });
+    // Geen geometrie: geen suggestie dat er iets oplicht.
+    if (!zichtbaar.length) return '<span class="lichtop" hidden></span>';
+    var tekst = idBereik(zichtbaar.join(", "));
+    var kort = zichtbaar.length > 3 ? zichtbaar.length + " onderdelen" : tekst;
+    return '<span class="lichtop" title="' + esc(zichtbaar.join(", ")) + '">Oranje: ' + esc(kort) + "</span>";
   }
 
   function geselecteerdeRij() {
@@ -639,7 +818,8 @@
       var stuks = idx.reduce(function (a, i) { return a + (Number(rs[i][5]) || 0); }, 0);
       var naam = l.naam;
       if (compact && l.id === "deponti") naam = "Deponti schuifpuien";
-      out.push({ kop: true, lev: l.id, html: '<div class="ink-h" data-lev="' + l.id + '"><h3>' + esc(naam) + ' <small>' + idx.length + " regels · " + stuks + " stuks</small></h3></div>" });
+      var aantalTekst = compact ? idx.length + " regels · " + stuks + " st" : idx.length + " regels · " + stuks + " stuks";
+      out.push({ kop: true, lev: l.id, html: '<div class="ink-h" data-lev="' + l.id + '" title="' + esc(naam) + '"><h3>' + esc(naam) + ' <small>' + aantalTekst + "</small></h3></div>" });
       idx.forEach(function (i) {
         var ink = isInkoop(rs[i]);
         var r = rs[i];
@@ -755,9 +935,15 @@
     if (st.n === 3) {
       var catsA = zaagCatsActief();
       var c = catsA.some(function (x) { return x.id === state.zcat; }) ? state.zcat : (catsA[0] && catsA[0].id);
-      return { fund: "Fundering – funderingsbalken (worden bij de klant geplaatst)", hsb: "Element A – achterwand (HSB-frame) · kolommen",
+      return { fund: "Fundering – funderingsbalken (worden bij de klant geplaatst)", hsb: WT.onderdelenregister ? "HSB-achterwand, HSB-linkerwand · kolommen" : "Element A – achterwand (HSB-frame) · kolommen",
         dak: "Element D – dak (balklaag en dakrand)", plafond: "Plafond en Element A – sandwichpanelen", bekleding: "Element A – achterwand (Douglas-bekleding)",
         boei: "Boei en zetwerk rondom", pui: "Element B/C – schuifpuien", elektra: "Elektra" }[c] || "Alle elementen";
+    }
+    if (WT.onderdelenregister) {
+      var b = huidigBlad();
+      if ((st.n === 4 || st.n === 7) && b === "W-06") return "Element C – linkerwand · HSB 44×70 + sandwich 60 = 130 mm";
+      if (st.n === 4 && b === "W-03") return "Element A – achterwand · HSB-frame · kolommen";
+      if (st.n === 4 && (b === "D-03" || b === "D-05")) return st.element;
     }
     return st.element || "";
   }
@@ -782,14 +968,10 @@
       }).join("") + "</div>";
     }
     var info = "Blad " + m.code + " · " + m.naam;
-    var selArr = Array.isArray(sel) ? sel : (sel !== null && sel !== undefined && rs[sel] ? [sel] : []);
     var licht = "";
-    if (selArr.length && state.step !== 1 && state.step !== 2) {
-      var pids = [];
-      selArr.forEach(function (si) { pidLijst(rs[si]).forEach(function (p) { if (pids.indexOf(p) < 0) pids.push(p); }); });
-      var opBlad = selArr.some(function (si) { return rijOpBlad(rs[si], blad); });
-      var kort = pids.length > 4 ? pids.slice(0, 3).join(", ") + " … (" + pids.length + "×)" : pids.join(", ");
-      licht = '<span class="lichtop' + (opBlad ? "" : " niet") + '">Licht op: ' + esc(kort || rs[selArr[0]][1]) + (opBlad ? "" : " · niet apart aangegeven op dit blad") + "</span>";
+    if (state.step !== 1 && state.step !== 2) {
+      laadOverlay(blad);
+      if (state.step === 3 || (sel !== null && sel !== undefined)) licht = selectieBadge(blad, sel);
     }
     var el = elementVan(st);
     var kop = '<div class="dhead"><h1><span class="stapnr">Stap ' + st.n + " van 12</span> · " + esc(st.titel) + '</h1>' +
@@ -800,20 +982,53 @@
       inkoopPagineren();
       return;
     }
-    var ov = overlaySvg(blad, sel, state.step !== 3);
-    function cropHtml(id) {
-      return '<div class="sheet-box geknipt"' + (id ? ' id="' + id + '"' : '') + ' title="Tik voor het volledige blad ' + esc(m.code) + '">' +
+    var ov = overlaySvg(blad, tekeningSelectie(), state.step !== 3);
+    function cropHtml(id, extraClass) {
+      return '<div class="sheet-box geknipt' + (extraClass ? " " + extraClass : "") + '"' + (id ? ' id="' + id + '"' : '') + ' title="Tik voor het volledige blad ' + esc(m.code) + '">' +
         '<div class="sheet-inner">' +
         '<img class="revit-sheet"' + (id ? ' id="sheetImg"' : '') + ' src="' + bladSrc(m.src) + '" alt="Werktekening ' + esc(m.code + " " + m.naam) + '" draggable="false">' +
+        (extraClass === "gemaskeerd" && m.masker ? '<div class="sheet-masker" style="left:' + m.masker[0] + '%;top:' + m.masker[1] + '%;width:' + m.masker[2] + '%;height:' + m.masker[3] + '%"></div>' : '') +
         ov + '</div></div>';
     }
     var notes = (m.notities || []);
+    var notitieHtml = '<p>' + notes.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</p>';
+    if (m.code === "W-01" && m.hoofd && m.tabel && window.innerWidth > 700) {
+      var open = !stripDicht;
+      $("drawPane").innerHTML = kop + sw +
+        '<div class="sheet-stage indeling-strip' + (open ? "" : " strip-dicht") + '"><div class="sheet-main">' + cropHtml("sheetBox", "gemaskeerd") + '</div>' +
+        '<div class="sheet-extra sheet-strip"><div class="sheet-notes"><button type="button" class="strip-knop" data-strip="1" aria-expanded="' + open + '" aria-label="' + (open ? "Werkplaatsinformatie inklappen" : "Werkplaatsinformatie uitklappen") + '" title="' + (open ? "Werkplaatsinformatie inklappen" : "Werkplaatsinformatie uitklappen") + '">' +
+        (open ? '<span>Werkplaatsinformatie</span><b>›</b>' : '<span class="strip-verticaal">‹ Werkplaatsinformatie</span>') + '</button>' +
+        '<div class="strip-inhoud"' + (open ? "" : " hidden") + '><div class="sheet-sub">' + cropHtml("") + '</div>' + notitieHtml + '</div></div></div></div>';
+      fitSheet();
+      return;
+    }
+    if (kleinPalenblad(m)) {
+      $("drawPane").innerHTML = kop + sw +
+        '<div class="sheet-stage indeling-palen"><div class="sheet-main">' + cropHtml("sheetBox") + '</div>' +
+        '<div class="palen-strook"><div class="palen-tabellen">' +
+        [0, 1].map(function () { return '<div class="palen-helft"><div class="palen-kop">' + cropHtml("") + '</div><div class="palen-rijen">' + cropHtml("") + '</div></div>'; }).join("") +
+        '</div><div class="sheet-extra"><div class="sheet-sub" hidden></div><div class="sheet-notes"><strong>Werkplaatsinformatie · W-02</strong>' + notitieHtml + '</div></div></div></div>';
+      fitSheet();
+      return;
+    }
     $("drawPane").innerHTML = kop + sw +
       '<div class="sheet-stage"><div class="sheet-main">' + cropHtml("sheetBox") + '</div>' +
       '<div class="sheet-extra" hidden><div class="sheet-sub">' + cropHtml("") + '</div>' +
-      '<div class="sheet-notes"><strong>Werkplaatsinformatie · ' + esc(m.code) + ' <span class="tik-vol">· tik op de tekening voor het volledige blad</span></strong><p>' +
-      notes.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</p></div></div></div>';
+      '<div class="sheet-notes"><strong>Werkplaatsinformatie · ' + esc(m.code) + ' <span class="tik-vol">· tik op de tekening voor het volledige blad</span></strong>' +
+      notitieHtml + '</div></div></div>';
     fitSheet();
+  }
+
+  var stripDicht = false;
+  function kleinPalenblad(m) {
+    return m.code === "W-02" && m.delen && m.delen.length === 2 && m.tabel && m.tabelKop && m.tabelDelen &&
+      window.innerWidth > 700 && (window.innerWidth <= 1100 || window.innerHeight <= 680);
+  }
+  function pasMaat(m, c, w, h) {
+    var r = (m.w / m.h) * c[2] / c[3];
+    var fw = Math.max(1, w), fh = fw / r;
+    if (fh > h) { fh = Math.max(1, h); fw = fh * r; }
+    return { w: fw, h: fh, schaal: fw / (c[2] / 100) };
   }
 
   function zetUitsnede(box, m, c, w, h) {
@@ -982,6 +1197,178 @@
     }
   }
 
+  function fitSpeciaal(stage, m, grid) {
+    var gap = 8;
+    var main = stage.querySelector(".sheet-main");
+    var box = $("sheetBox");
+    var zetMain = function (c, f) {
+      main.style.width = Math.floor(f.w) + "px";
+      main.style.height = Math.floor(f.h) + "px";
+      zetUitsnede(box, m, c, f.w, f.h);
+    };
+
+    /* W-01: hoofdtekening links, inklapbare strook rechts met kenmerken en werkinformatie. */
+    if (stage.classList.contains("indeling-strip")) {
+      var aw = stage.clientWidth, ah = stage.clientHeight;
+      var strip = stage.querySelector(".sheet-strip");
+      var notes = stage.querySelector(".sheet-notes");
+      var breedte = function (w) {
+        if (stripDicht) return 34;
+        if (window.innerHeight <= 680) return Math.round(Math.max(175, Math.min(220, w * .23)));
+        return Math.round(Math.max(190, Math.min(window.innerWidth >= 1800 ? 390 : 310, w * .29)));
+      };
+      if (grid && window.innerWidth > 700 && window.innerWidth / window.innerHeight < 1.5 && !(state.step === 12 && window.innerHeight >= 950)) {
+        var dp = $("drawPane"), sp = $("sidePane");
+        var dw = dp.getBoundingClientRect().width, swd = sp.getBoundingClientRect().width;
+        var minSide = state.step === 3 ? Math.max(410, window.innerWidth * .34) : (state.step === 12 ? Math.max(360, window.innerWidth * .30) : Math.max(285, window.innerWidth * .28));
+        var maxExtra = Math.max(0, swd - minSide);
+        var best = pasMaat(m, m.hoofd, aw - breedte(aw) - gap, ah).schaal, bestExtra = 0;
+        for (var j = 1; j <= 6; j++) {
+          var ex = maxExtra * j / 6;
+          var sc = pasMaat(m, m.hoofd, aw + ex - breedte(aw + ex) - gap, ah).schaal;
+          if (sc > best * 1.015) { best = sc; bestExtra = ex; }
+        }
+        if (bestExtra) {
+          grid.style.gridTemplateColumns = "minmax(0, " + Math.floor(dw + bestExtra) + "px) minmax(0, 1fr)";
+          aw = stage.clientWidth; ah = stage.clientHeight;
+        }
+      }
+      var b = breedte(aw);
+      strip.style.width = b + "px";
+      strip.style.height = Math.floor(ah) + "px";
+      var f = pasMaat(m, m.hoofd, aw - b - gap, ah);
+      zetMain(m.hoofd, f);
+      if (stripDicht) return;
+      var sub = stage.querySelector(".sheet-sub");
+      var pb = notes.querySelector("p");
+      var knop = notes.querySelector(".strip-knop");
+      var tv = window.innerWidth >= 1800;
+      var innerW = notes.clientWidth - 18;
+      var tf = pasMaat(m, m.tabel, innerW - 2, ah * .52);
+      sub.hidden = window.innerHeight <= 680;
+      // Laag scherm: de strook toont alleen de werkinformatie; de kenmerk tabel blijft zichtbaar op de tekening.
+
+      sub.style.width = Math.floor(tf.w) + "px";
+      sub.style.height = Math.floor(tf.h) + "px";
+      zetUitsnede(sub.querySelector(".sheet-box"), m, m.tabel, tf.w, tf.h);
+      notes.style.height = "";
+      var sizes = tv ? [17, 16, 15, 14, 13, 12] : [14, 13.5, 13, 12.5, 12, 11.5, 11];
+      for (var i = 0; i < sizes.length; i++) {
+        notes.style.fontSize = sizes[i] + "px";
+        notes.style.lineHeight = "1.25";
+        pb.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:5px;flex:none;";
+        var inhoud = stage.querySelector(".strip-inhoud");
+        var nodig = knop.offsetHeight + inhoud.scrollHeight + 22;
+        if (nodig <= ah) break;
+      }
+      // Als de notities toch niet passen, verklein de kenmerk tabel.
+      var inhoud2 = stage.querySelector(".strip-inhoud");
+      var over = knop.offsetHeight + inhoud2.scrollHeight + 22 - ah;
+      if (over > 0 && tf.h > over + 40) {
+        var tf2 = pasMaat(m, m.tabel, tf.w, tf.h - over - 2);
+        sub.style.width = Math.floor(tf2.w) + "px";
+        sub.style.height = Math.floor(tf2.h) + "px";
+        zetUitsnede(sub.querySelector(".sheet-box"), m, m.tabel, tf2.w, tf2.h);
+      }
+      return;
+    }
+
+    /* W-02 op kleine schermen: palentabel in twee vergrote helften naast elkaar. */
+    var c1 = m.delen[0], kop = m.tabelKop, d1 = m.tabelDelen[0], d2 = m.tabelDelen[1];
+    var aw2 = stage.clientWidth, ah2 = stage.clientHeight;
+    var laag = window.innerHeight <= 680;
+    var strook = stage.querySelector(".palen-strook");
+    var tabellen = stage.querySelector(".palen-tabellen");
+    var extra = stage.querySelector(".sheet-extra");
+    var notes2 = stage.querySelector(".sheet-notes");
+
+    if (grid && !laag && state.step !== 12) {
+      var dp2 = $("drawPane"), sp2 = $("sidePane");
+      var dw2 = dp2.getBoundingClientRect().width, sw2 = sp2.getBoundingClientRect().width;
+      var min2 = state.step === 3 ? Math.max(410, window.innerWidth * .40) : 290;
+      if (sw2 > min2) {
+        grid.style.gridTemplateColumns = "minmax(0, " + Math.floor(dw2 + sw2 - min2) + "px) minmax(0, 1fr)";
+        aw2 = stage.clientWidth; ah2 = stage.clientHeight;
+      }
+    }
+    var basis = m.w / m.h;
+    var tabelVerhouding = basis * d1[2] / (kop[3] + Math.max(d1[3], d2[3]));
+    if (laag) {
+      // Breed, laag scherm: links de tekening, rechts beide tabelhelften boven elkaar.
+      strook.className = "palen-strook palen-rechts";
+      stage.classList.add("palen-laag");
+      notes2.parentElement.hidden = true;
+      var rechtW = Math.min(aw2 * .43, ah2 / 2 * tabelVerhouding);
+      // twee halve tabellen onder elkaar is ruim genoeg; kies de grootste bruikbare maat
+      var tw = Math.max(1, (ah2 - gap) / 2 * tabelVerhouding);
+      tw = Math.min(tw, aw2 * .45);
+      var th = tw / tabelVerhouding;
+      var fm = pasMaat(m, c1, aw2 - tw - gap, ah2);
+      zetMain(c1, fm);
+      strook.style.cssText = "width:" + Math.floor(tw) + "px;height:" + Math.floor(ah2) + "px";
+      tabellen.style.cssText = "flex-direction:column;width:" + Math.floor(tw) + "px;height:" + Math.floor(ah2) + "px";
+      zetHalveTabellen(tw);
+    } else {
+      strook.className = "palen-strook palen-absolute";
+      stage.classList.add("palen-absolute");
+      extra.hidden = false;
+      // Onder: de twee vergrote tabelhelften. Boven: tekening en rechts daarvan de werkinformatie.
+      var noteW = Math.max(165, Math.min(220, aw2 * .25));
+      var mainRatio = basis * c1[2] / c1[3];
+      var beste = null;
+      for (var q = 0; q <= 30; q++) {
+        var hTab = ah2 * (.28 + q * .005);
+        var wTab = Math.min((aw2 - gap - 4) / 2, hTab * tabelVerhouding);
+        hTab = wTab / tabelVerhouding;
+        var topH = ah2 - hTab - gap - 3;
+        var ft = pasMaat(m, c1, aw2 - noteW - gap, topH);
+        // beide onderdelen moeten goed leesbaar zijn
+        var scTab = wTab / d1[2], scMain = ft.w / c1[2];
+        var score = Math.min(scTab / scMain, 1.35) * .6 + scMain / 10 + Math.min(scTab, 12) / 10;
+        // geef voorkeur aan een grote tabel zolang de tekening niet te klein wordt
+        score = -Math.pow(Math.log((scTab / 1.45) / scMain), 2);
+        if (!beste || score > beste.score) beste = { score: score, w: wTab, h: hTab };
+      }
+      var tabelW = Math.floor(beste.w), tabelH = tabelW / tabelVerhouding;
+      var bovenH = Math.floor(ah2 - tabelH - gap - 3);
+      var f1 = pasMaat(m, c1, aw2 - noteW - gap, bovenH);
+      zetMain(c1, f1);
+      main.style.position = "absolute";
+      main.style.left = Math.floor((aw2 - noteW - gap - f1.w) / 2) + "px";
+      main.style.top = Math.floor((bovenH - f1.h) / 2) + "px";
+      extra.parentElement.removeChild(extra);
+      stage.appendChild(extra);
+      extra.style.cssText = "position:absolute;right:0;top:0;width:" + Math.floor(noteW) + "px;height:" + bovenH + "px";
+      strook.style.cssText = "position:absolute;left:0;bottom:0;width:" + Math.floor(aw2) + "px;height:" + Math.floor(tabelH + 2) + "px";
+      tabellen.style.cssText = "width:" + Math.floor(aw2) + "px;height:" + Math.floor(tabelH + 2) + "px";
+      zetHalveTabellen(tabelW);
+      notes2.classList.remove("ruim");
+      var pp = notes2.querySelector("p");
+      for (var ns of [13, 12.5, 12, 11.5, 11]) {
+        notes2.style.fontSize = ns + "px";
+        notes2.style.lineHeight = "1.25";
+        pp.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:4px;flex:none;";
+        if (notes2.scrollHeight <= notes2.clientHeight + 1 && pp.getBoundingClientRect().bottom <= notes2.getBoundingClientRect().bottom - 2) break;
+      }
+    }
+
+    function zetHalveTabellen(w) {
+      stage.querySelectorAll(".palen-helft").forEach(function (el, i) {
+        var d = m.tabelDelen[i];
+        var hk = w / (basis * kop[2] / kop[3]);
+        var hd = w / (basis * d[2] / d[3]);
+        var ek = el.querySelector(".palen-kop"), ed = el.querySelector(".palen-rijen");
+        el.style.width = Math.floor(w) + "px";
+        el.style.height = Math.floor(hk + hd) + "px";
+        ek.style.height = Math.floor(hk) + "px";
+        ed.style.height = Math.floor(hd) + "px";
+        zetUitsnede(ek.querySelector(".sheet-box"), m, kop, w, hk);
+        zetUitsnede(ed.querySelector(".sheet-box"), m, d, w, hd);
+        ek.querySelector(".sheet-box").style.height = Math.floor(hk) + "px";
+      });
+    }
+  }
+
   function fitSheet() {
     pasBladknoppen();
     var stage = $("drawPane").querySelector(".sheet-stage");
@@ -996,6 +1383,10 @@
 
     /* Op relatief hoge schermen krijgt de tekening meer breedte,
        zolang het zijpaneel breed genoeg blijft voor de onderdelenlijst. */
+    if ((m.code === "W-01" && stage.classList.contains("indeling-strip")) || (m.code === "W-02" && stage.classList.contains("indeling-palen"))) {
+      fitSpeciaal(stage, m, grid);
+      return;
+    }
     var opleverOnder = state.step === 12 && window.innerWidth > 700 && window.innerHeight >= 950 && window.innerWidth / window.innerHeight < 1.5;
     if (grid && !opleverOnder && window.innerWidth > 700 && window.innerWidth / window.innerHeight < 1.5) {
       var dp = $("drawPane"), sp = $("sidePane");
@@ -1125,6 +1516,7 @@
   }
 
   function meldingHtml(n) {
+    if (n === 4 && WT.onderdelenregister) return '<div class="melding">Achterwand (W-03) en linkerwand (W-06): spouw open laten voor de elektra (stap 6).</div>';
     if (n === 4) return '<div class="melding">Spouw van de HSB-wand open laten voor de elektra (stap 6). Nog geen Douglas-bekleding aanbrengen.</div>';
     if (n === 5) return '<div class="melding">Plafond open laten voor de elektra in de dakspouw (stap 6). Daktrim al aanbrengen.</div>';
     if (n === 6) return '<div class="melding">Kabels en AK1-lasdozen in de open wand- en dakspouw leggen, vóór plafond en bekleding.</div>';
@@ -1146,7 +1538,7 @@
       var stuks = idx.reduce(function (a, i) { return a + (Number(rs[i][5]) || 0); }, 0);
       var key = (n === 1 ? "best-" : "gel-") + l.id;
       var d = state.dat[K(key)] || "";
-      h += '<div class="lijst-item"><div class="item plat lev-rij"><span class="item-txt"><span class="item-l1">' + esc(l.naam) + '</span><span class="item-l2">' + esc(l.wie) + " · " + idx.length + " regels · " + stuks + " stuks</span></span>" +
+      h += '<div class="lijst-item"><div class="item plat lev-rij"><span class="item-txt"><span class="item-l1">' + esc(l.naam) + '</span><span class="item-l2">' + (perLeverancier() ? '' : esc(l.wie)) + (perLeverancier() ? '' : ' · ') + idx.length + " regels · " + stuks + " stuks</span></span>" +
         '<input type="date" class="lev-datum" data-dat="' + key + '" value="' + esc(d) + '" aria-label="' + (n === 2 ? 'Leverdatum ' : 'Besteldatum ') + esc(l.naam) + '"></div></div>';
     });
     h += "</div>";
@@ -1217,6 +1609,9 @@
     var rowsH = lijst.map(function (gp, k) {
       var r = rs[gp.ids[0]];
       var samen = gp.ids.length > 1 ? ' <span class="zr-samen">samengevoegd</span>' : "";
+      if (isRev8c() && window.WT_DATA && window.WT_DATA.parts && gp.ids.some(function (i) {
+        return pidLijst(rs[i]).some(function (pid) { var x = window.WT_DATA.parts[pid]; return x && /^VOORLOPIG/.test(x.status || ""); });
+      })) samen += ' <b class="zr-voorlopig">VOORLOPIG – NIET ZAGEN</b>';
       return '<button type="button" class="zrow' + (k === pos ? " sel" : "") + '" data-zsel="' + k + '" aria-pressed="' + (k === pos) + '">' +
         '<span class="zr-mini">' + miniSvg(r) + "</span>" +
         '<span class="zr-main"><span class="zr-naam">' + esc(profielLabel(r)) + samen + "</span>" +
@@ -1406,6 +1801,7 @@
   var rendering = false;
   function render() {
     if (rendering) return;
+    LEV = perLeverancier() ? REGISTER_LEV : OUDE_LEV;
     rendering = true;
     try {
       document.body.classList.toggle("stap-zaag", state.step === 3);
@@ -1736,6 +2132,7 @@
   });
 
   $("drawPane").addEventListener("click", function (e) {
+    if (e.target.closest("[data-strip]")) { stripDicht = !stripDicht; renderDraw(); return; }
     var zb = e.target.closest("[data-zblad]");
     if (zb) { state.zblad = zb.getAttribute("data-zblad"); render(); return; }
     var ip = e.target.closest("[data-inkpg]");
@@ -1866,8 +2263,33 @@
 
   function openLightbox(src, alt) {
     var lb = $("revitLightbox");
-    $("revitLightboxImg").src = src; $("revitLightboxImg").alt = alt || "Werktekening";
+    var im = $("revitLightboxImg");
+    im.src = src; im.alt = alt || "Werktekening";
     lb.hidden = false;
+    zetLightboxOverlay();
+    im.onload = zetLightboxOverlay;
+  }
+  function zetLightboxOverlay() {
+    var lb = $("revitLightbox"), im = $("revitLightboxImg");
+    if (!lb || !im) return;
+    var old = lb.querySelector(".lightbox-overlay");
+    if (old) old.remove();
+    if (lb.hidden) return;
+    var blad = huidigBlad(), m = bladMeta(blad);
+    if (!isRev8c() || !im.src || im.src.split("?")[0].indexOf(m.src || "___") < 0) return;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = overlaySvg(blad, tekeningSelectie(), false);
+    var svg = tmp.firstChild;
+    if (!svg || !svg.querySelector(".hl-on")) return;
+    var ir = im.getBoundingClientRect(), lr = lb.getBoundingClientRect();
+    var nw = im.naturalWidth || m.w, nh = im.naturalHeight || m.h;
+    var sc = Math.min(ir.width / nw, ir.height / nh);
+    var w = nw * sc, h = nh * sc;
+    svg.classList.add("lightbox-overlay");
+    svg.style.left = (ir.left - lr.left + (ir.width - w) / 2) + "px";
+    svg.style.top = (ir.top - lr.top + (ir.height - h) / 2) + "px";
+    svg.style.width = w + "px"; svg.style.height = h + "px";
+    lb.appendChild(svg);
   }
   function closeLightbox() { $("revitLightbox").hidden = true; }
   $("btnLightboxClose").addEventListener("click", closeLightbox);

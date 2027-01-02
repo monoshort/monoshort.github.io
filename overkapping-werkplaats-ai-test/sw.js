@@ -1,5 +1,5 @@
 /* Werkplaatsgids offline-cache · Tuinoverkapping Twente · tekeningen uit de Revit-vrije generator */
-var CACHE = "werkplaats-aitest-20270102w3-b";
+var CACHE = "werkplaats-aitest-20270102w4";
 var CORE = [
   "./werktekeningen/png/D-01.png",
   "./werktekeningen/png/D-02.png",
@@ -28,18 +28,21 @@ var CORE = [
   "./werktekeningen/png/Z-06.png",
   "./werktekeningen/png/Z-07.png",
   "./werktekeningen/png/Z-08.png",
-  "./werktekeningen/pdf/Tuinoverkapping-Twente-Werktekeningen-4000x3000-r2.pdf",
+  "./werktekeningen/png/Z-09.png",
+  "./werktekeningen/png/Z-10.png",
+  "./werktekeningen/png/Z-11.png",
+  "./werktekeningen/pdf/Tuinoverkapping-Twente-Werktekeningen-4000x3000-r5.pdf",
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.svg",
-  "./style.css?v=aitest20270102w3",
-  "./data.js?v=aitest20270102w3",
-  "./app.js?v=aitest20270102w3",
-  "./ai-n5-n10.js?v=aitest20270102w3",
+  "./style.css?v=aitest20270102w4",
+  "./data.js?v=aitest20270102w4",
+  "./app.js?v=aitest20270102w4",
+  "./ai-n5-n10.js?v=aitest20270102w4",
     "./qrs.json",
-  "./werktekeningen/manifest.js?v=aitest20270102w3",
-  "./werktekeningen/data-4000x3000.js?v=aitest20270102w3",
+  "./werktekeningen/manifest.js?v=aitest20270102w4",
+  "./werktekeningen/data-4000x3000.js?v=aitest20270102w4",
 ];
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {

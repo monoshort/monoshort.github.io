@@ -22,8 +22,8 @@ PW, PH = 841.89, 595.276  # A4 liggend in pt
 
 BLADNAMEN = {
     "W-01": "Overzicht plattegrond", "W-02": "Fundering en schroefpalen", "W-03": "HSB-achterwand frame",
-    "W-04": "Douglas halfhoutrabat verticaal", "W-05": "Voorwand schuifpui 3-spoor", "W-06": "Linker zijwand schuifpui 2-spoor",
-    "W-07": "Rechter zijwand schuifpui en HWA", "W-08": "Dakconstructie en balklaag", "W-09": "Doorsneden A-A en B-B",
+    "W-04": "Douglas halfhoutrabat verticaal", "W-05": "Voorwand schuifpui 4-spoor", "W-06": "HSB-linkerwand frame",
+    "W-07": "Rechter zijwand schuifpui 3-spoor en HWA", "W-08": "Dakconstructie en balklaag", "W-09": "Doorsneden A-A en B-B",
     "D-01": "Detail boei en bovenrail", "D-02": "Detail dakrand zetwerk en EPDM", "D-03": "Detail achterdakrand en sandwich",
     "D-04": "Detail onderrail en funderingsbalk", "D-05": "Douglas doorsneden en profiel",
     "E-01": "Elektra plattegrond", "E-02": "Elektra 3D kabelrouting", "E-03": "Elektra achterwand hoogtes",
@@ -92,7 +92,7 @@ def code_map(code, parts):
         m={"R01":one("HSB-A-OND"),"R02":one("HSB-A-TUS"),
            "S01-11":pre("HSB-A-S"),"S01..S11":pre("HSB-A-S"),
            "S02+03":one("HSB-A-S02","HSB-A-S03"),"S09+10":one("HSB-A-S09","HSB-A-S10"),
-           "T01":tus(566),"T02":tus(231),"T03":tus(225)}
+           "T01":tus(566),"T02":tus(231),"T03":tus(230),"T04":tus(225)}
     elif code=="W-04":
         m={"P01":one("DHR-A-P01"),"P02-19":["DHR-A-P%02d"%i for i in range(2,20) if "DHR-A-P%02d"%i in dhr],
            "P20":one("DHR-A-P20"),"D01":S(lambda p:p["part_id"].startswith("DHR-") and abs(p["breedte_mm"]-190)<1),
@@ -216,7 +216,72 @@ def hline_groups(arr, frac=.65, threshold=225):
         else:out.append([y])
     return [sum(g)/len(g) for g in out]
 
-def read_z_tables(pdf, image=None):
+def expand_z_ids(text):
+    out=[]
+    for token in [x.strip() for x in text.split(",") if x.strip()]:
+        m=re.fullmatch(r"(.+?)(\d+)\s+t/m\s+(.*?)(\d+)(?:\s*\((\d+)×\))?",token)
+        if m:
+            a,n1,b,n2,_=m.groups()
+            # Het einde is volledig (DAK-B04) of verkort (B04).
+            if b and not a.endswith(b):
+                out.append(token);continue
+            out += [a+str(n).zfill(len(n1)) for n in range(int(n1),int(n2)+1)]
+        else:out.append(token)
+    return out
+
+def read_z_tables(pdf,image=None):
+    ws=words(pdf)
+    if not any(w[4]=="Flens" and w[1]<150 for w in ws):
+        return read_z_tables_oud(pdf,image)
+    import io,numpy as np
+    from PIL import Image
+    hy=[w for w in ws if w[4]=="Part_IDs" and w[1]<150][0]
+    if image is None:
+        raw=subprocess.run(["pdftoppm","-gray","-png","-r","72","-singlefile",pdf],capture_output=True,check=True).stdout
+        image=Image.open(io.BytesIO(raw))
+    arr=np.array(image.convert("L"));H,W=arr.shape
+    foot=min([w[1] for w in ws if w[4].startswith(("Bladtotaal","WERKPLAATSINSTRUCTIES")) and w[1]>hy[1]] or [480])
+    ys=[y*PH/H for y in hline_groups(arr)]
+    ys=[y for y in ys if hy[1]-30<=y<=foot]
+    header=[y for y in ys if y<=hy[1]]
+    data_y=[y for y in ys if y>hy[1]]
+    if not header or len(data_y)<2:raise ValueError("Tabelraster niet gevonden in "+pdf)
+    # detecteer de verticale lijnen in de kopregel
+    y0=int((header[-1]+3)/PH*H);y1=int((data_y[0]-3)/PH*H)
+    cnt=(arr[y0:y1]<225).sum(axis=0)
+    groups=[]
+    for x in np.where(cnt>(y1-y0)*.7)[0]:
+        x=int(x)
+        if groups and x-groups[-1][-1]<=3:groups[-1].append(x)
+        else:groups.append([x])
+    vx=[sum(g)/len(g)*PW/W for g in groups]
+    names=["#","Groep","Onderdeel","D×B","Flens","L","St","Status","Part_IDs"]
+    cols=None
+    for i in range(len(vx)-9):
+        cand=vx[i:i+10]
+        ok=True
+        for j,n in enumerate(names):
+            key="Part_IDs" if n=="Part_IDs" else n
+            if not any(w[4]==key and abs(w[1]-hy[1])<3 and cand[j]<=(w[0]+w[2])/2<=cand[j+1] for w in ws):
+                ok=False;break
+        if ok:
+            cols=cand;break
+    if cols is None:raise ValueError("Kolommen niet gevonden in "+pdf+" "+str([round(v,1) for v in vx]))
+    res=[]
+    for a,b in zip(data_y,data_y[1:]):
+        band=[w for w in ws if a<=(w[1]+w[3])/2<b and cols[0]<=(w[0]+w[2])/2<=cols[-1]]
+        rec={}
+        for j,n in enumerate(names):
+            cw=[w for w in band if cols[j]<=(w[0]+w[2])/2<=cols[j+1]]
+            rec[n]=" ".join(l["t"] for l in sorted(lines(cw),key=lambda l:l["y0"]))
+        if re.fullmatch(r"\d+",rec["#"].strip()):
+            rec["box"]=[cols[0],a,cols[-1],b]
+            rec["sheet"]=os.path.splitext(os.path.basename(pdf))[0]
+            rec["nieuw"]=True
+            res.append(rec)
+    return res
+
+def read_z_tables_oud(pdf, image=None):
     import io, numpy as np
     from PIL import Image
     ws=words(pdf)
@@ -301,7 +366,7 @@ def crop_regions(png,pdf):
 
     notities=[]
     for ln in segments(ws):
-        if ln["y0"]/PH*H>=fy-1 and ln["x0"]<W/W*PW*.47 and not ln["t"].startswith("WERKPLAATSINSTRUCTIES"):
+        if ln["y0"]/PH*H>=fy-1 and ln["x0"]<W/W*PW*.47 and not ln["t"].startswith(("WERKPLAATSINSTRUCTIES","CONTROLE 100")):
             notities.append((ln["y0"],re.sub(r"^\d+\.\s*","",ln["t"])))
     notities=[t for _,t in sorted(notities)]
 
@@ -349,6 +414,82 @@ def crop_regions(png,pdf):
     notes=bbox(left,bottom+4, W*.468, fy1-3)
     return {"kader":kader,"uitsnede":detail,"notities":notities,"delen":delen,"notitievlak":notes}
 
+def tabel_uitsnedes(code,png,pdf,result):
+    """Losse tabeluitsnedes voor W-01 (kenmerken) en W-02 (palentabel)."""
+    if code not in ("W-01","W-02"):return result
+    import numpy as np
+    from PIL import Image
+    a=np.array(Image.open(png).convert("L"));H,W=a.shape
+    ws=words(pdf)
+    if code=="W-01":heads=[w for w in ws if w[4]=="Kenmerk" and w[0]>PW*.55]
+    else:heads=[w for w in ws if w[4]=="Nr" and w[0]>PW*.55 and w[1]<PH*.5]
+    if not heads:return result
+    hd=heads[0]
+    hx=hd[0]/PW*W;hy=(hd[1]+hd[3])/2/PH*H
+    # verticale lijnen van de tabel door de kopregel
+    y0=max(0,int(hy-3));y1=min(H,int(hy+4))
+    dark=(a[y0:y1]<180).all(axis=0)
+    def cluster(vals,dist=3):
+        gs=[]
+        for v in vals:
+            v=int(v)
+            if gs and v-gs[-1][-1]<=dist:gs[-1].append(v)
+            else:gs.append([v])
+        return [sum(g)/len(g) for g in gs]
+    # Gebruik de langere verticale lijnen naast de kop.
+    ya=max(0,int(hd[1]/PH*H)-2);yb=min(H,int(hd[3]/PH*H)+2)
+    dark=(a[ya:yb]<180).sum(axis=0)>=max(1,(yb-ya)*.8)
+    xs=cluster(np.where(dark)[0])
+    left=[x for x in xs if hx-.04*W<=x<=hx]
+    right=[x for x in xs if x>hx]
+    if not left or not right:return result
+    x0=left[-1]
+    # volg de linker tabelrand naar boven en beneden
+    xi=int(round(x0))
+    col=(a[:,max(0,xi-2):xi+3]<180).any(axis=1)
+    top=int(hy);bot=int(hy)
+    while top>0 and col[max(0,top-4):top].any():top-=1
+    while bot<H-1 and col[bot+1:min(H,bot+5)].any():bot+=1
+    ysall=np.where((a<180).sum(axis=1)>0)[0]
+    # bepaal de rechterrand op de bovenste horizontale tabellijn
+    cand=[]
+    for y in range(max(0,top-3),min(H,top+12)):
+        row=a[y,int(x0):]<180
+        if row[:min(10,len(row))].sum()>=6:
+            end=int(x0)
+            while end<W-1 and (a[max(0,y-1):y+2,end]<180).any():end+=1
+            cand.append((end,y))
+    if not cand:return result
+    x1=max(c[0] for c in cand)
+    if x1-x0<.1*W:return result
+    rows=cluster(np.where((a[max(0,top):min(H,bot+1),int(x0):int(x1)+1]<180).sum(axis=1)>(x1-x0)*.7)[0]+max(0,top))
+    if len(rows)<3:return result
+    top,bot=rows[0],rows[-1]
+    X=lambda v:v/W*100
+    Y=lambda v:v/H*100
+    def box(xA,yA,xB,yB,pad=.25):
+        return [round(X(xA)-pad,2),round(Y(yA)-pad,2),round(X(xB-xA)+2*pad,2),round(Y(yB-yA)+2*pad,2)]
+    result["tabel"]=box(x0,top,x1+1,bot+1)
+    if code=="W-02":
+        data=rows[1:]
+        mid=(len(data)-1)//2
+        split=data[mid]
+        result["tabel_kop"]=box(x0,top,x1+1,rows[1]+1,0)
+        result["tabel_delen"]=[box(x0,rows[1],x1+1,split+1,0),box(x0,split,x1+1,bot+1,0)]
+    if code=="W-01":
+        # De labels rechtsboven lopen tot boven de tabel. Haal de tabel met een wit vlak weg,
+        # zodat de hoofdtekening alle labels volledig toont.
+        c=result["uitsnede"]
+        cx0=int(c[0]/100*W);cy0=int(c[1]/100*H);cx1=int((c[0]+c[2])/100*W);cy1=int((c[1]+c[3])/100*H)
+        sub=a.copy()<200
+        sub[max(0,int(top)-3):int(bot)+4,max(0,int(x0)-3):int(x1)+4]=False
+        yy,xx=np.where(sub[cy0:cy1,cx0:cx1])
+        if len(xx):
+            result["hoofd"]=box(cx0+int(xx.min()),cy0+int(yy.min()),cx0+int(xx.max()),cy0+int(yy.max()),.4)
+        result["masker"]=[round(X(x0)-.15,2),round(Y(top)-.2,2),round(X(x1-x0)+.4,2),round(Y(bot-top)+.45,2)]
+        result["delen"]=[]
+    return result
+
 def read_ifc(path):
     """Lees Pset_TuinoverkappingTwente rechtstreeks uit het IFC-STEP-bestand."""
     text=open(path,encoding="utf-8").read()
@@ -390,7 +531,10 @@ def verify_data(src,rows,images=None):
             p=ifc[pid]
             for k,v in [("Dikte_mm",r[2]),("Breedte_mm",r[3]),("Lengte_mm",r[4])]:
                 if k not in p or abs(n(p[k])-n(v))>.001:errs.append("IFC %s %s: %s != app %s"%(pid,k,p.get(k),v))
-            for k,v in [("Groep",r[0]),("Materiaal",r[8]),("Fase",r[12])]:
+            extra=[("Groep",r[0]),("Materiaal",r[8]),("Fase",r[12])]
+            if os.path.exists(os.path.join(src,"onderdelenregister.json")) and "Leverancier" in p:
+                extra.append(("Leverancier",r[11]))
+            for k,v in extra:
                 if str(p.get(k))!=str(v):errs.append("IFC %s %s: %s != app %s"%(pid,k,p.get(k),v))
     for pid in ifc:
         if pid not in seen:errs.append("IFC ontbreekt in app: "+pid)
@@ -409,6 +553,8 @@ def verify_data(src,rows,images=None):
         if not z:
             errs.append("Z ontbreekt regel %d"%(i+1));continue
         db=z["D×B"].split("×")
+        if z.get("nieuw") and len(db)==1 and db[0].startswith("O") and z.get("Flens","").startswith("O"):
+            db=[db[0][1:],z["Flens"][1:]]
         try:vals=[n(db[0]),n(db[1]),n(z["L"]),n(z["St"])]
         except Exception:
             errs.append("%s regel %d niet leesbaar"%(z["sheet"],i+1));continue
@@ -418,8 +564,10 @@ def verify_data(src,rows,images=None):
                 if label!="St" and zv==round(av):rounding.append(msg)
                 else:errs.append(msg)
         ai=[x.strip() for x in str(r[7]).split(",") if x.strip()]
-        if z_ids(z["Part_IDs"])!=ai:errs.append("%s regel %d: Part_IDs verschillen"%(z["sheet"],i+1))
-        for c,v in [("Onderdeel",r[1]),("Groep",r[0]),("Fase",r[12])]:
+        if (expand_z_ids(z["Part_IDs"]) if z.get("nieuw") else z_ids(z["Part_IDs"]))!=ai:errs.append("%s regel %d: Part_IDs verschillen"%(z["sheet"],i+1))
+        fields=[("Onderdeel",r[1]),("Groep",r[0])]
+        if not z.get("nieuw"):fields.append(("Fase",r[12]))
+        for c,v in fields:
             if normal(z[c])!=normal(v):errs.append("%s regel %d %s: '%s' != '%s'"%(z["sheet"],i+1,c,z[c],v))
     for k in zr:
         if k>len(rows):errs.append("Z extra regel %d"%k)
@@ -547,6 +695,162 @@ def load_saved_model(src, app_out=None):
           "fase":fase,"leverancier":lev,"part_ids":ids})
     return {"parts":parts,"zaaglijst":rows}
 
+def csv_register(src):
+    import csv
+    found=sorted(glob.glob(os.path.join(src,"zaaglijst-*.csv")))
+    if not found:return []
+    with open(found[-1],encoding="utf-8-sig",newline="") as f:
+        return list(csv.DictReader(f,delimiter=";"))
+
+def load_register_model(src):
+    """Onderdelenregister.json is de bron voor Part_ID, groep, naam, materiaal en maten.
+    Fase, leverancier en zaaghoeken staan niet in het register; die komen uit de
+    opgeslagen CSV van dezelfde ronde en worden tegen IFC gecontroleerd."""
+    from collections import defaultdict
+    with open(os.path.join(src,"onderdelenregister.json"),encoding="utf-8") as f:
+        reg=json.load(f)
+    if isinstance(reg,dict):
+        reg=reg.get("onderdelen",reg.get("parts",list(reg.values())))
+    csvrows=csv_register(src)
+    meta={}
+    if csvrows:
+        for c in csvrows:
+            for pid in [x.strip() for x in c["part_ids"].split(",") if x.strip()]:
+                if pid in meta:raise SystemExit("Dubbel in CSV: "+pid)
+                meta[pid]={"zaaghoeken":c["zaaghoeken"],"fase":c["fase"],"leverancier":c["leverancier"]}
+    else:
+        props,_=read_ifc(os.path.join(src,"overkapping-4000x3000.ifc"))
+        meta={pid:{"zaaghoeken":v["Zaaghoeken"],"fase":v["Fase"],"leverancier":v["Leverancier"]} for pid,v in props.items()}
+    def num(v):
+        f=float(str(v).replace(",","."))
+        return int(f) if f.is_integer() else f
+    parts=[];seen=set()
+    for r in reg:
+        pid=r["part_id"]
+        if pid in seen:raise SystemExit("Dubbel in onderdelenregister: "+pid)
+        seen.add(pid)
+        if pid not in meta:raise SystemExit("Fase/leverancier ontbreekt voor "+pid)
+        m=meta[pid]
+        parts.append({"part_id":pid,"group":r["group"],"name":r["name"],"material":r["material"],
+            "dikte_mm":num(r["dikte_mm"]),"breedte_mm":num(r["breedte_mm"]),"lengte_mm":num(r["length_mm"]),
+            "zaaghoeken":r.get("zaaghoeken",m["zaaghoeken"]),"fase":r.get("fase",m["fase"]),"leverancier":r.get("leverancier",m["leverancier"]),
+            "drawing_code":r.get("drawing_code",pid),"artikelnummer":str(r.get("artikelnummer","")),"status":r.get("status","")})
+    for pid in meta:
+        if pid not in seen:raise SystemExit("Niet in onderdelenregister: "+pid)
+    natural=lambda v:[int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)",str(v))]
+    grouped=defaultdict(list)
+    for q in parts:
+        key=tuple(q[k] for k in ("group","name","material","dikte_mm","breedte_mm","lengte_mm","zaaghoeken","fase","leverancier"))
+        grouped[key].append(q["part_id"])
+    rows=[]
+    for idx,(key,ids) in enumerate(sorted(grouped.items(),key=lambda kv:(kv[0][7],kv[0][0],kv[0][1],-kv[0][5])),1):
+        g,name,mat,d,b,l,ang,fase,lev=key
+        ids=sorted(ids,key=natural)
+        rows.append({"regel":idx,"groep":g,"onderdeel":name,"materiaal":mat,"dikte_mm":d,"breedte_mm":b,
+          "lengte_mm":l,"zaaghoeken":ang,"aantal":len(ids),"totaal_m":round(len(ids)*l/1000,2),
+          "fase":fase,"leverancier":lev,"part_ids":ids})
+    return {"parts":parts,"zaaglijst":rows}
+
+def verify_register(src,rows,controles):
+    path=os.path.join(src,"onderdelenregister.json")
+    if not os.path.exists(path):return controles
+    with open(path,encoding="utf-8") as f:reglist=json.load(f)
+    if isinstance(reglist,dict):reglist=reglist.get("onderdelen",reglist.get("parts",list(reglist.values())))
+    reg={r["part_id"]:r for r in reglist}
+    ifc,_=read_ifc(os.path.join(src,"overkapping-4000x3000.ifc"))
+    errs=controles["afwijkingen"]
+    n=lambda v:float(str(v).replace(",","."))
+    app={}
+    for r in rows:
+        for pid in [x.strip() for x in str(r[7]).split(",") if x.strip()]:app[pid]=r
+    for pid in sorted(set(reg)^set(app)):errs.append("Register/app Part_ID ontbreekt aan een kant: "+pid)
+    for pid in sorted(set(reg)&set(app)):
+        q=reg[pid];r=app[pid]
+        for label,a,b in [("groep",q["group"],r[0]),("naam",q["name"],r[1]),("materiaal",q["material"],r[8])]:
+            if str(a)!=str(b):errs.append("Register %s %s: %s != app %s"%(pid,label,a,b))
+        for label,a,b in [("dikte",q["dikte_mm"],r[2]),("breedte",q["breedte_mm"],r[3]),("lengte",q["length_mm"],r[4])]:
+            if abs(n(a)-n(b))>.001:errs.append("Register %s %s: %s != app %s"%(pid,label,a,b))
+        p=ifc.get(pid,{})
+        if "Artikelnummer" in p and str(p["Artikelnummer"])!=str(q.get("artikelnummer","")):
+            errs.append("Register %s artikelnummer: %s != IFC %s"%(pid,q.get("artikelnummer"),p["Artikelnummer"]))
+        if "Zaaghoeken" in p:
+            ang=p["Zaaghoeken"]
+            if r[0] not in ("Schuifpuien","Elektra"):
+                want="Haaks / haaks" if ang.startswith("90") else ang
+                if want!=str(r[10]):errs.append("IFC %s zaaghoek: %s != app %s"%(pid,ang,r[10]))
+    cs=csv_register(src)
+    if cs:
+        if len(cs)!=len(rows):errs.append("CSV heeft %d regels, app %d"%(len(cs),len(rows)))
+        for i,(c,r) in enumerate(zip(cs,rows),1):
+            for ck,ai in [("groep",0),("onderdeel",1),("materiaal",8),("part_ids",7),("leverancier",11),("fase",12)]:
+                if str(c[ck]).strip()!=str(r[ai]).strip():errs.append("CSV regel %d %s: %s != app %s"%(i,ck,c[ck],r[ai]))
+            for ck,ai in [("dikte_mm",2),("breedte_mm",3),("lengte_mm",4),("aantal",5)]:
+                if abs(n(c[ck])-n(r[ai]))>.001:errs.append("CSV regel %d %s: %s != app %s"%(i,ck,c[ck],r[ai]))
+    # Status en totalen op de nieuwe Z-bladen
+    for zp in sorted(glob.glob(os.path.join(src,"sheets","Z-*.pdf"))):
+        zs=read_z_tables(zp)
+        for z in zs:
+            k=int(z["#"])
+            if not z.get("nieuw") or k<1 or k>len(rows):continue
+            ids=[x.strip() for x in str(rows[k-1][7]).split(",") if x.strip()]
+            want=set("VOORLOPIG - NIET ZAGEN" if reg.get(pid,{}).get("status","").startswith("VOORLOPIG") else reg.get(pid,{}).get("status","") for pid in ids)
+            got=z["Status"].replace("—","-")
+            if want!={got}:errs.append("%s regel %d status: %s != register %s"%(z["sheet"],k,got,sorted(want)))
+        if zs and zs[0].get("nieuw"):
+            txt=subprocess.run(["pdftotext","-layout",zp,"-"],capture_output=True,text=True).stdout
+            m=re.search(r"Bladtotaal Z-\d+:\s*(\d+) stuks.*?Projecttotaal.*?:\s*(\d+) stuks",txt)
+            if not m or int(m.group(1))!=sum(int(z["St"]) for z in zs) or int(m.group(2))!=len(reg):
+                errs.append(os.path.basename(zp)+": bladtotaal of projecttotaal klopt niet")
+    controles.update({"register":len(reg),"csv_regels":len(cs),"bron":"onderdelenregister.json"})
+    return controles
+
+def overlay_polygonen(value):
+    """Eén polygoon [[x,y],...] of meerdere [[[x,y],...],...]; ook objecten met polygons."""
+    if isinstance(value,dict):
+        value=value.get("polygons",value.get("polygonen",value.get("polygon",value.get("points",[]))))
+    if not isinstance(value,list) or not value:return []
+    first=value[0]
+    if isinstance(first,dict) and "x" in first:
+        value=[[q.get("x"),q.get("y")] for q in value];first=value[0]
+    if isinstance(first,list) and len(first)>=2 and isinstance(first[0],(int,float)):
+        return [value]
+    out=[]
+    for v in value:
+        out.extend(overlay_polygonen(v) if isinstance(v,(list,dict)) else [])
+    return out
+
+def sync_overlays(src,out,codes,parts,swpath):
+    dest=os.path.join(out,"overlays")
+    os.makedirs(dest,exist_ok=True)
+    known={p["part_id"] for p in parts}
+    overlays={};embedded={}
+    for old in glob.glob(os.path.join(dest,"*.json")):
+        c=os.path.splitext(os.path.basename(old))[0]
+        if c not in codes or not os.path.exists(os.path.join(src,"overlays",c+".json")):
+            os.remove(old)
+    import math
+    for c in codes:
+        f=os.path.join(src,"overlays",c+".json")
+        if not os.path.isfile(f):continue
+        with open(f,encoding="utf-8") as fh:d=json.load(fh)
+        if not isinstance(d,dict):raise SystemExit("Overlay is geen object: "+f)
+        data=d
+        for k in ("parts","onderdelen","overlays"):
+            if isinstance(d.get(k),dict):data=d[k];break
+        for pid,v in data.items():
+            if pid.startswith("_") or pid in ("dpi","width","height","breedte","hoogte","sheet","blad"):continue
+            if pid not in known:raise SystemExit("Overlay %s bevat onbekende Part_ID: %s"%(c,pid))
+            polys=overlay_polygonen(v)
+            for poly in polys:
+                if len(poly)<3:raise SystemExit("Overlay %s %s: polygoon heeft minder dan 3 punten"%(c,pid))
+                for q in poly:
+                    if not isinstance(q,list) or len(q)<2 or not all(isinstance(x,(int,float)) and math.isfinite(x) for x in q[:2]):
+                        raise SystemExit("Overlay %s %s: ongeldig punt %r"%(c,pid,q))
+        shutil.copy2(f,os.path.join(dest,c+".json"))
+        overlays[c]="werktekeningen/overlays/%s.json"%c
+        embedded[c]=d
+    return overlays,embedded
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bron", required=True)
@@ -556,7 +860,10 @@ def main():
     ap.add_argument("--versie", help="nieuwe appversie, bijv. aitest20270102w3; werkt ?v= en de offline-cache bij")
     a = ap.parse_args()
     sys.dont_write_bytecode = True
-    model = load_saved_model(a.bron)
+    from_register = os.path.exists(os.path.join(a.bron, "onderdelenregister.json"))
+    model = load_register_model(a.bron) if from_register else load_saved_model(a.bron)
+    if not from_register:
+        BLADNAMEN.update({"W-05": "Voorwand schuifpui 3-spoor", "W-06": "Linker zijwand schuifpui 2-spoor", "W-07": "Rechter zijwand schuifpui en HWA"})
     parts = model["parts"]
     # Elektrische botsingen staan niet altijd in het rapport. Neem ze alleen over
     # van de huidige generator wanneer die exact bij deze opgeslagen uitvoer hoort.
@@ -622,8 +929,9 @@ def main():
         w, h = Image.open(png).size
         bladen.append({"code": c, "naam": BLADNAMEN.get(c, c), "png": "werktekeningen/png/%s.png" % c,
                        "pdf": "werktekeningen/pdf/%s.pdf" % c, "w": w, "h": h})
-        bladen[-1].update(crop_regions(png, src_pdf))
-        markers[c] = markers_for_sheet(c, src_pdf, parts)
+        bladen[-1].update(tabel_uitsnedes(c, png, src_pdf, crop_regions(png, src_pdf)))
+        # Alleen echte onderdeelgeometrie wordt gemarkeerd; nooit tekstlabels.
+        markers[c] = {}
     bundle = sorted(glob.glob(os.path.join(a.bron, "Tuinoverkapping-Twente-Werktekeningen-*.pdf")))
     bundle_name = os.path.basename(bundle[0]) if bundle else None
     if bundle:
@@ -644,14 +952,19 @@ def main():
             bew = "Haaks / haaks"
         rows.append([z["groep"], z["onderdeel"], z["dikte_mm"], z["breedte_mm"], z["lengte_mm"], z["aantal"], z["totaal_m"],
                      ", ".join(z["part_ids"]), z["materiaal"], "", bew, z["leverancier"], z["fase"], z["regel"]])
-    data = {"bron": "overkapping-4000x3000.ifc", "ronde": a.ronde, "order": "4000x3000",
+    data = {"bron": "onderdelenregister.json" if from_register else "overkapping-4000x3000.ifc", "ronde": a.ronde, "order": "4000x3000",
             "zaaglijst": rows,
-            "parts": {p["part_id"]: {"groep": p["group"], "naam": p["name"], "d": p["dikte_mm"], "b": p["breedte_mm"], "l": p["lengte_mm"]} for p in parts}}
+            "parts": {p["part_id"]: dict({"groep": p["group"], "naam": p["name"], "d": p["dikte_mm"], "b": p["breedte_mm"], "l": p["lengte_mm"]},
+              **({k2: p[k1] for k1, k2 in [("material","materiaal"),("artikelnummer","artikelnummer"),("status","status"),("leverancier","leverancier"),("fase","fase"),("drawing_code","tekeningcode")]} if from_register else {})) for p in parts}}
     with open(os.path.join(out, "data-4000x3000.js"), "w", encoding="utf-8") as f:
         f.write("/* Gegenereerd door sync-werktekeningen.py uit het IFC-bestand van de gekozen ronde (%s). Niet met de hand aanpassen. */\n" % a.ronde)
         f.write("window.WT_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
 
-    controles = verify_data(a.bron, rows)
+    controles = verify_register(a.bron, rows, verify_data(a.bron, rows))
+    register_out = os.path.join(out, "onderdelenregister.json")
+    if from_register:
+        shutil.copy2(os.path.join(a.bron, "onderdelenregister.json"), register_out)
+    overlays, embedded = sync_overlays(a.bron, out, codes, parts, os.path.join(a.app, "sw.js"))
     if controles["afwijkingen"]:
         print(json.dumps(controles["afwijkingen"], ensure_ascii=False, indent=1))
         raise SystemExit("Controle mislukt: zaaglijst wijkt af van IFC of Z-bladen.")
@@ -686,6 +999,9 @@ def main():
         "bundel": ("werktekeningen/pdf/" + bundle_name) if bundle_name else None,
         "bladen": bladen,
         "markeringen": markers,
+        "overlays": overlays,
+        "overlay_dpi": 200,
+        "overlay_data": embedded,
         "ifc": "werktekeningen/overkapping-4000x3000.ifc",
         "controle": controles,
         "rapport": rapport,
@@ -693,6 +1009,12 @@ def main():
     if rapport.get("dpi"):
         manifest["dpi"] = rapport["dpi"]
     manifest["tekeningverschillen"] = annotation_differences(a.bron, rows, parts)
+    if from_register:
+        manifest["onderdelenregister"] = "werktekeningen/onderdelenregister.json"
+        cp = os.path.join(a.bron, "controle-1op1-%s.json" % a.ronde)
+        if os.path.exists(cp):
+            with open(cp, encoding="utf-8") as f:
+                manifest["generatorcontrole"] = json.load(f)
     for verschil in manifest["tekeningverschillen"]:
         print("Aandacht:", verschil)
     if "rr" in locals() and rapport_path:
@@ -743,8 +1065,9 @@ def main():
         with open(swpath, encoding="utf-8") as f:
             sw = f.read()
         sw = sw.replace('"./zaaglijsten.json",\n', '')
-        sw = re.sub(r'^\s*"\./werktekeningen/(?:png|pdf)/[^"]+",?\n', '', sw, flags=re.M)
+        sw = re.sub(r'^\s*"\./werktekeningen/(?:png|pdf|overlays)/[^"]+",?\n', '', sw, flags=re.M)
         add = ["  " + json.dumps("./" + b["png"]) + ",\n" for b in bladen]
+        add += ["  " + json.dumps("./" + path) + ",\n" for path in overlays.values()]
         if manifest["bundel"]:
             add.append("  " + json.dumps("./" + manifest["bundel"]) + ",\n")
         sw = sw.replace("var CORE = [\n", "var CORE = [\n" + "".join(add), 1)
