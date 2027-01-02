@@ -1,5 +1,5 @@
 // AI-testversie: optionele achtergrond-cache voor snelle herhaalbezoeken. Blokkeert niets.
-const CACHE='tuin-ai-test-20270102c';
+const CACHE='tuin-ai-test-20270102d';
 const MIME={webp:'image/webp',woff2:'font/woff2',woff:'font/woff',glb:'model/gltf-binary',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif'};
 const SCOPE=new URL('./',self.location).pathname;
 self.addEventListener('install',e=>self.skipWaiting());
