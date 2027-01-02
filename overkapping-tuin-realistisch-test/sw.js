@@ -1,5 +1,5 @@
 // LOG-161: optionele achtergrond-cache voor realistisch-test. Blokkeert niets: de pagina laadt altijd direct.
-const CACHE='tuin-realistisch-realistisch20270102c';
+const CACHE='tuin-realistisch-realistisch20270102d';
 const MIME={webp:'image/webp',woff2:'font/woff2',woff:'font/woff',glb:'model/gltf-binary',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',ktx2:'application/octet-stream',wasm:'application/wasm'};
 const SCOPE=new URL('./',self.location).pathname;
 self.addEventListener('install',e=>self.skipWaiting());
