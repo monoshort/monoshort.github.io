@@ -39,7 +39,7 @@
     if (l === "Eigen werkplaats Tuinoverkapping Twente") return { id: "eigen", naam: "Eigen werkplaats", wie: "Tuinoverkapping Twente" };
     if (l === "Tuinoverkapping Twente") return { id: "eigen", naam: "Eigen werkplaats", wie: "Tuinoverkapping Twente" };
     if (l === "Houthandel RTT") return { id: "rtt", naam: l, wie: "Hout & plaatmateriaal" };
-    if (l === "WSF Schroeffundering") return { id: "wsf", naam: l, wie: "Schroefpalen" };
+    if (l === "WSF Schroeffundering") return { id: "wsf", naam: "WSF schroefpalen", wie: "Schroefpalen" };
     if (l === "Elektramat") return { id: "elektra", naam: l, wie: "Elektrische onderdelen" };
     return { id: "lev-" + (l.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "onbekend"), naam: l || "Leverancier onbekend", wie: "" };
   }
@@ -1007,7 +1007,7 @@
         '<div class="sheet-stage indeling-palen"><div class="sheet-main">' + cropHtml("sheetBox") + '</div>' +
         '<div class="palen-strook"><div class="palen-tabellen">' +
         [0, 1].map(function () { return '<div class="palen-helft"><div class="palen-kop">' + cropHtml("") + '</div><div class="palen-rijen">' + cropHtml("") + '</div></div>'; }).join("") +
-        '</div><div class="sheet-extra"><div class="sheet-sub" hidden></div><div class="sheet-notes"><strong>Werkplaatsinformatie · W-02</strong>' + notitieHtml + '</div></div></div></div>';
+        '</div><div class="sheet-extra"><div class="sheet-sub" hidden></div><div class="sheet-notes"><strong>Werkplaatsinformatie</strong>' + notitieHtml + '</div></div></div></div>';
       fitSheet();
       return;
     }
@@ -1022,7 +1022,7 @@
   var stripDicht = false;
   function kleinPalenblad(m) {
     return m.code === "W-02" && m.delen && m.delen.length === 2 && m.tabel && m.tabelKop && m.tabelDelen &&
-      window.innerWidth > 700 && (window.innerWidth <= 1100 || window.innerHeight <= 680);
+      window.innerWidth > 700;
   }
   function pasMaat(m, c, w, h) {
     var r = (m.w / m.h) * c[2] / c[3];
@@ -1285,7 +1285,7 @@
     if (grid && !laag && state.step !== 12) {
       var dp2 = $("drawPane"), sp2 = $("sidePane");
       var dw2 = dp2.getBoundingClientRect().width, sw2 = sp2.getBoundingClientRect().width;
-      var min2 = state.step === 3 ? Math.max(410, window.innerWidth * .40) : 290;
+      var min2 = state.step === 3 ? Math.max(410, window.innerWidth * .40) : Math.max(290, window.innerWidth > 1100 ? window.innerWidth * .32 : 290);
       if (sw2 > min2) {
         grid.style.gridTemplateColumns = "minmax(0, " + Math.floor(dw2 + sw2 - min2) + "px) minmax(0, 1fr)";
         aw2 = stage.clientWidth; ah2 = stage.clientHeight;
@@ -1313,7 +1313,7 @@
       stage.classList.add("palen-absolute");
       extra.hidden = false;
       // Onder: de twee vergrote tabelhelften. Boven: tekening en rechts daarvan de werkinformatie.
-      var noteW = Math.max(165, Math.min(220, aw2 * .25));
+      var noteW = Math.max(165, Math.min(window.innerWidth >= 1800 ? 380 : (window.innerWidth > 1100 ? 290 : 220), aw2 * .25));
       var mainRatio = basis * c1[2] / c1[3];
       var beste = null;
       for (var q = 0; q <= 30; q++) {
@@ -1344,7 +1344,7 @@
       zetHalveTabellen(tabelW);
       notes2.classList.remove("ruim");
       var pp = notes2.querySelector("p");
-      for (var ns of [13, 12.5, 12, 11.5, 11]) {
+      for (var ns of [window.innerWidth >= 1800 ? 17 : 15, 14, 13, 12.5, 12, 11.5, 11]) {
         notes2.style.fontSize = ns + "px";
         notes2.style.lineHeight = "1.25";
         pp.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:4px;flex:none;";
