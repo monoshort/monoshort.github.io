@@ -626,7 +626,7 @@ body.stap-oplever .opl-sig { flex: 1 1 0; min-height: 30px; }
 .blad-sw-btn { flex: none; }
 .blad-sw.kort .blad-sw-btn:not(.on) .blad-sw-naam { display: none; }
 .blad-sw.zeer-kort .blad-sw-naam { display: none; }
-.item-l2 > .pid { overflow-wrap: anywhere; }
+.item-l2 > .pid { overflow-wrap: break-word; }
 @media (min-width: 701px) and (max-width: 1500px) {
  body:not(.stap-inkoop) .dhead { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,auto); column-gap: 8px; row-gap: 2px; }
  body:not(.stap-inkoop) .dhead h1 { grid-column: 1 / -1; grid-row: 1; white-space: normal; font-size: 17px; line-height: 1.2; }
@@ -737,7 +737,7 @@ body.stap-oplever .opl-sig { flex: 1 1 0; min-height: 30px; }
 
 /* Koptekst: geen afgekapte bladnamen of selecties */
 .dhead h1, .dhead .element-kop, .dhead .bladnaam, .dhead .blad-info, .dhead .lichtop {
-  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word;
 }
 .dhead h1 { overflow-wrap: normal; }
 .dhead .element-kop { overflow-wrap: normal; }
@@ -759,7 +759,7 @@ body.stap-oplever .opl-sig { flex: 1 1 0; min-height: 30px; }
 .indeling-palen .palen-absolute > .sheet-extra { position: absolute; }
 .indeling-palen.palen-absolute > .sheet-extra .sheet-notes { justify-content: flex-start; padding: 8px; font-size: 12px; }
 .ink-col .ink-h { min-width: 0; }
-.ink-col .ink-h h3 { overflow-wrap: anywhere; white-space: normal; }
+.ink-col .ink-h h3 { overflow-wrap: break-word; white-space: normal; }
 .inkoop.ink-compact .ink-h h3 { font-size: 12px; }
 .inkoop.ink-compact .ink-h h3 small { margin-left: 3px; }
 body.stap-inkoop .lev-rij { align-items: center; }
@@ -782,3 +782,66 @@ body.stap-inkoop .lev-rij .item-l2 { white-space: normal; overflow: visible; tex
 body.stap-inkoop .lev-datums .lev-rij { display:flex; }
 
 .zr-voorlopig { display: inline-block; margin-left: 5px; color: #a3302a; background: #fff0ed; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+
+/* W-01: werkinformatie onder de tekening op hoge schermen */
+.sheet-stage.indeling-strip.strip-onder { flex-direction: column; align-items: flex-start; justify-content: center; }
+.sheet-stage.indeling-strip.strip-onder .sheet-strip { align-self: stretch; }
+.sheet-stage.indeling-strip.strip-onder .sheet-notes { flex-direction: row; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px 18px; }
+.sheet-stage.indeling-strip.strip-onder .strip-knop { flex: 0 0 100%; }
+.sheet-stage.indeling-strip.strip-onder .strip-inhoud { display: flex; flex-direction: row; align-items: flex-start; gap: 18px; width: 100%; min-height: 0; }
+.sheet-stage.indeling-strip.strip-onder .strip-inhoud .sheet-sub { flex: none; }
+.sheet-stage.indeling-strip.strip-onder .strip-inhoud p { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
+
+/* R5: volledige inkoopnamen, tekst mag doorlopen op een volgende regel */
+.inkoop .ink-o, .inkoop.ink-compact .ink-o, .ink-compact .ink-o {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; word-break: normal; hyphens: none;
+}
+.inkoop .ink-rij, .inkoop.ink-compact .ink-rij { align-items: start; }
+
+
+/* R5: inkoop over de volle breedte; leveranciers en open punt als strook eronder */
+@media (min-width: 701px) {
+  body.stap-inkoop .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  body.stap-inkoop .side { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 12px; align-items: center; padding: 6px 10px; }
+  body.stap-inkoop .side .side-head { grid-column: 1; grid-row: 1; }
+  body.stap-inkoop .side .lijst { grid-column: 2; grid-row: 1; display: flex; flex-direction: row; gap: 8px; min-width: 0; }
+  body.stap-inkoop .side .lijst-item { flex: 1 1 0; min-width: 0; }
+  body.stap-inkoop .side .letop { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+  body.stap-inkoop .side .melding { grid-column: 1; }
+}
+
+@media (min-width: 701px) {
+  body.stap-inkoop #stage { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) auto !important; }
+  body.stap-inkoop .side { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px 10px; padding: 4px 8px; overflow: hidden; }
+  body.stap-inkoop .side .side-head { flex: none; display: flex; align-items: center; gap: 6px; }
+  body.stap-inkoop .side .lijst { flex: 1 1 0; display: flex; flex-direction: row; gap: 6px; min-width: 0; overflow: hidden; }
+  body.stap-inkoop .side .lijst-item { flex: 1 1 0; min-width: 0; margin: 0; }
+  body.stap-inkoop .side .lev-rij { min-height: 0; padding: 2px 6px; }
+  body.stap-inkoop .side .item-l1, body.stap-inkoop .side .item-l2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.stap-inkoop .side .letop { flex: 1 0 100%; margin: 0; flex-direction: row; gap: 6px; align-items: baseline; padding: 2px 8px; }
+  body.stap-inkoop .side .melding { flex: none; }
+}
+
+.inkoop { align-items: stretch; }
+.inkoop .ink-col { max-height: 100%; min-height: 0; overflow: hidden; }
+
+.inkoop .ink-groep .ink-len, .inkoop.ink-compact .ink-groep .ink-len { display: block; font-size: 10.5px; line-height: 1.2; color: #3d4a42; font-weight: 600; white-space: normal; }
+.inkoop .ink-groep .ink-m { display: none; }
+
+
+
+@media (min-width: 701px) {
+  body.stap-inkoop .side { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 10px; padding: 3px 8px; }
+  body.stap-inkoop .side .side-head { grid-column: 1; grid-row: 1; }
+  body.stap-inkoop .side .letop { grid-column: 2; grid-row: 1; flex: none; margin: 0; flex-direction: row; gap: 6px; align-items: baseline; padding: 1px 8px; }
+  body.stap-inkoop .side .lijst { grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: row; gap: 6px; }
+  body.stap-inkoop .side .lev-rij { flex-direction: row; align-items: center; gap: 6px; }
+  body.stap-inkoop .side .lev-rij .item-l1 { white-space: nowrap; overflow: visible; text-overflow: clip; font-size: 12px; }
+  body.stap-inkoop .side .lev-rij .item-l2 { display: none; }
+  body.stap-inkoop .side .lev-rij .lev-datum { width: 118px; height: 24px; margin-left: auto; }
+}
+
+@media (min-width: 701px) and (max-width: 1180px) {
+  body.stap-inkoop .side .lev-rij { flex-direction: column; align-items: stretch; gap: 1px; }
+  body.stap-inkoop .side .lev-rij .lev-datum { width: 100%; margin-left: 0; }
+}

@@ -26,6 +26,7 @@ BLADNAMEN = {
     "W-07": "Rechter zijwand schuifpui 3-spoor en HWA", "W-08": "Dakconstructie en balklaag", "W-09": "Doorsneden A-A en B-B",
     "D-01": "Detail boei en bovenrail", "D-02": "Detail dakrand zetwerk en EPDM", "D-03": "Detail achterdakrand en sandwich",
     "D-04": "Detail onderrail en funderingsbalk", "D-05": "Douglas doorsneden en profiel",
+    "D-06": "Hoekdetails LV en RV", "D-07": "Hoekdetails LA en RA met HWA",
     "E-01": "Elektra plattegrond", "E-02": "Elektra 3D kabelrouting", "E-03": "Elektra achterwand hoogtes",
     "E-04": "Aansluitschema en stuklijst", "M-01": "Materiaallijst per groep",
     "Z-01": "Zaaglijst", "Z-02": "Zaaglijst", "Z-03": "Zaaglijst", "Z-04": "Zaaglijst",
@@ -421,7 +422,7 @@ def tabel_uitsnedes(code,png,pdf,result):
     from PIL import Image
     a=np.array(Image.open(png).convert("L"));H,W=a.shape
     ws=words(pdf)
-    if code=="W-01":heads=[w for w in ws if w[4]=="Kenmerk" and w[0]>PW*.55]
+    if code=="W-01":heads=[w for w in ws if w[4] in ("Kenmerk","Onderdeel") and w[0]>PW*.55]
     else:heads=[w for w in ws if w[4]=="Nr" and w[0]>PW*.55 and w[1]<PH*.5]
     if not heads:return result
     hd=heads[0]
@@ -487,6 +488,35 @@ def tabel_uitsnedes(code,png,pdf,result):
         if len(xx):
             result["hoofd"]=box(cx0+int(xx.min()),cy0+int(yy.min()),cx0+int(xx.max()),cy0+int(yy.max()),.4)
         result["masker"]=[round(X(x0)-.15,2),round(Y(top)-.2,2),round(X(x1-x0)+.4,2),round(Y(bot-top)+.45,2)]
+        # r6: titel "Kerngegevens" boven de tabel en het kader rechts horen niet bij de hoofdtekening.
+        # Beperk de hoofdtekening tot links van de tabel (labels eindigen daarvoor).
+        if "hoofd" in result:
+            hx=result["hoofd"]
+            rechts=X(x0)-.6
+            if hx[0]+hx[2]>rechts:
+                hx[2]=round(rechts-hx[0],2)
+            sub2=a.copy()<200
+            fx0,fy0,fx1,fy1=int(hx[0]/100*W),int(hx[1]/100*H),int((hx[0]+hx[2])/100*W),int((hx[1]+hx[3])/100*H)
+            yy,xx=np.where(sub2[fy0:fy1,fx0:fx1])
+            if len(xx):
+                result["hoofd"]=box(fx0+int(xx.min()),fy0+int(yy.min()),fx0+int(xx.max()),fy0+int(yy.max()),.4)
+            # Onder de maatlijnen staat witruimte tot de voettekst; snijd die weg.
+            hx=result["hoofd"]
+            tx0=int(hx[0]/100*W)+6; tx1=int((hx[0]+hx[2])/100*W)-6
+            ty0=int(hx[1]/100*H); ty1=int((hx[1]+hx[3])/100*H)
+            blok=(a[ty0:ty1,tx0:tx1]<200).copy()
+            vert=blok.mean(axis=0)>.5
+            blok[:,vert]=False
+            rows=np.where(blok.sum(axis=1)>2)[0]
+            if len(rows):
+                onder=ty0+int(rows[-1])
+                # stop boven de lijn van de voettekst als die in de uitsnede valt
+                voet=[y for y in range(ty0+int(rows[-1]), ty0+int(0.5*(ty1-ty0)), -1) if (a[y,tx0:tx1]<200).sum()>0.6*(tx1-tx0)]
+                if voet:
+                    k=voet[0]
+                    eerder=[y for y in rows+ty0 if y<k-3]
+                    if len(eerder): onder=int(eerder[-1])
+                hx[3]=round(Y(onder)+0.6-hx[1],2)
         result["delen"]=[]
     return result
 
@@ -553,7 +583,7 @@ def verify_data(src,rows,images=None):
         if not z:
             errs.append("Z ontbreekt regel %d"%(i+1));continue
         db=z["D×B"].split("×")
-        if z.get("nieuw") and len(db)==1 and db[0].startswith("O") and z.get("Flens","").startswith("O"):
+        if z.get("nieuw") and len(db)==1 and db[0].startswith(("O","Ø")) and z.get("Flens","").startswith(("O","Ø")):
             db=[db[0][1:],z["Flens"][1:]]
         try:vals=[n(db[0]),n(db[1]),n(z["L"]),n(z["St"])]
         except Exception:
@@ -835,20 +865,43 @@ def sync_overlays(src,out,codes,parts,swpath):
         with open(f,encoding="utf-8") as fh:d=json.load(fh)
         if not isinstance(d,dict):raise SystemExit("Overlay is geen object: "+f)
         data=d
-        for k in ("parts","onderdelen","overlays"):
+        for k in ("overlays_px","parts","onderdelen","overlays"):
             if isinstance(d.get(k),dict):data=d[k];break
+        bw,bh=(d.get("image_px") or [2339,1654])
         for pid,v in data.items():
-            if pid.startswith("_") or pid in ("dpi","width","height","breedte","hoogte","sheet","blad"):continue
+            if pid.startswith("_") or pid in ("dpi","width","height","breedte","hoogte","sheet","blad","page_mm","image_px","part_count","overlays_mm","overlays_px"):continue
             if pid not in known:raise SystemExit("Overlay %s bevat onbekende Part_ID: %s"%(c,pid))
             polys=overlay_polygonen(v)
+            goed=[]
+            for poly in polys:
+                xs=[q[0] for q in poly]; ys=[q[1] for q in poly]
+                if min(xs)<-20 or min(ys)<-20 or max(xs)>bw+20 or max(ys)>bh+20:
+                    print("Overlay %s %s: polygoon valt buiten het blad, niet gebruikt"%(c,pid))
+                    continue
+                goed.append(poly)
+            if polys and not goed: continue
+            polys=goed
             for poly in polys:
                 if len(poly)<3:raise SystemExit("Overlay %s %s: polygoon heeft minder dan 3 punten"%(c,pid))
                 for q in poly:
                     if not isinstance(q,list) or len(q)<2 or not all(isinstance(x,(int,float)) and math.isfinite(x) for x in q[:2]):
                         raise SystemExit("Overlay %s %s: ongeldig punt %r"%(c,pid,q))
-        shutil.copy2(f,os.path.join(dest,c+".json"))
+        schoon={}
+        for pid,v in data.items():
+            if pid.startswith("_") or pid in ("dpi","width","height","breedte","hoogte","sheet","blad","page_mm","image_px","part_count","overlays_mm","overlays_px"):continue
+            goed=[]
+            for poly in overlay_polygonen(v):
+                xs=[q[0] for q in poly]; ys=[q[1] for q in poly]
+                if min(xs)<-20 or min(ys)<-20 or max(xs)>bw+20 or max(ys)>bh+20:continue
+                goed.append([[round(q[0],1),round(q[1],1)] for q in poly])
+            if goed:schoon[pid]=goed
+        if not schoon:
+            if os.path.exists(os.path.join(dest,c+".json")):os.remove(os.path.join(dest,c+".json"))
+            continue
+        with open(os.path.join(dest,c+".json"),"w",encoding="utf-8") as fh:
+            json.dump(schoon,fh,ensure_ascii=False,separators=(",",":"))
         overlays[c]="werktekeningen/overlays/%s.json"%c
-        embedded[c]=d
+        embedded[c]=schoon
     return overlays,embedded
 
 def main():

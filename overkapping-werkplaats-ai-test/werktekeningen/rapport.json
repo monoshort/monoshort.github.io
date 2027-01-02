@@ -1,5 +1,5 @@
 {
-  "round": "r5",
+  "round": "r6",
   "dpi_prod": 200,
   "dpi_review": 175,
   "size_mm": [
@@ -7,7 +7,7 @@
     3000
   ],
   "ifc": {
-    "path": "/workspace/tuinoverkapping/werktekeningen/out/r5/overkapping-4000x3000.ifc",
+    "path": "/workspace/tuinoverkapping/werktekeningen/out/r6/overkapping-4000x3000.ifc",
     "schema": "IFC4",
     "created_elements": 315,
     "ifc_elements_readback": 315,
@@ -17,12 +17,12 @@
     "validation_sample": []
   },
   "dxf": {
-    "path": "/workspace/tuinoverkapping/werktekeningen/out/r5/overkapping-4000x3000.dxf",
+    "path": "/workspace/tuinoverkapping/werktekeningen/out/r6/overkapping-4000x3000.dxf",
     "dxf_version": "AC1024",
     "entities": 331,
     "audit_errors": 0
   },
-  "parts_register_path": "/workspace/tuinoverkapping/werktekeningen/out/r5/onderdelenregister.json",
+  "parts_register_path": "/workspace/tuinoverkapping/werktekeningen/out/r6/onderdelenregister.json",
   "parts_register_errors": [],
   "controle_ronde3": {
     "counts": {
@@ -43,189 +43,201 @@
     ],
     "total_checks": 67
   },
-  "bundle_pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/Tuinoverkapping-Twente-Werktekeningen-4000x3000-r5.pdf",
-  "contact_sheet": "/workspace/tuinoverkapping/werktekeningen/out/r5/overzicht.png",
-  "sheet_count": 30,
+  "bundle_pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/Tuinoverkapping-Twente-Werktekeningen-4000x3000-r6.pdf",
+  "contact_sheet": "/workspace/tuinoverkapping/werktekeningen/out/r6/overzicht.png",
+  "sheet_count": 32,
   "sheets": [
     {
       "code": "W-01",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-01.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-01.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-01.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-01.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-01.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-01.png"
     },
     {
       "code": "W-02",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-02.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-02.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-02.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-02.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-02.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-02.png"
     },
     {
       "code": "W-03",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-03.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-03.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-03.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-03.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-03.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-03.png"
     },
     {
       "code": "W-04",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-04.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-04.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-04.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-04.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-04.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-04.png"
     },
     {
       "code": "W-05",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-05.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-05.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-05.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-05.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-05.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-05.png"
     },
     {
       "code": "W-06",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-06.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-06.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-06.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-06.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-06.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-06.png"
     },
     {
       "code": "W-07",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-07.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-07.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-07.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-07.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-07.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-07.png"
     },
     {
       "code": "W-08",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-08.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-08.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-08.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-08.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-08.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-08.png"
     },
     {
       "code": "W-09",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/W-09.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/W-09.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/W-09.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/W-09.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/W-09.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/W-09.png"
     },
     {
       "code": "D-01",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/D-01.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/D-01.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/D-01.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/D-01.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/D-01.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/D-01.png"
     },
     {
       "code": "D-02",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/D-02.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/D-02.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/D-02.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/D-02.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/D-02.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/D-02.png"
     },
     {
       "code": "D-03",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/D-03.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/D-03.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/D-03.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/D-03.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/D-03.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/D-03.png"
     },
     {
       "code": "D-04",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/D-04.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/D-04.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/D-04.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/D-04.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/D-04.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/D-04.png"
     },
     {
       "code": "D-05",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/D-05.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/D-05.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/D-05.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/D-05.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/D-05.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/D-05.png"
+    },
+    {
+      "code": "D-06",
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/D-06.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/D-06.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/D-06.png"
+    },
+    {
+      "code": "D-07",
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/D-07.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/D-07.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/D-07.png"
     },
     {
       "code": "E-01",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/E-01.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/E-01.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/E-01.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/E-01.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/E-01.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/E-01.png"
     },
     {
       "code": "E-02",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/E-02.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/E-02.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/E-02.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/E-02.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/E-02.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/E-02.png"
     },
     {
       "code": "E-03",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/E-03.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/E-03.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/E-03.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/E-03.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/E-03.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/E-03.png"
     },
     {
       "code": "E-04",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/E-04.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/E-04.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/E-04.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/E-04.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/E-04.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/E-04.png"
     },
     {
       "code": "M-01",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/M-01.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/M-01.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/M-01.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/M-01.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/M-01.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/M-01.png"
     },
     {
       "code": "Z-01",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-01.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-01.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-01.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-01.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-01.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-01.png"
     },
     {
       "code": "Z-02",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-02.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-02.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-02.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-02.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-02.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-02.png"
     },
     {
       "code": "Z-03",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-03.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-03.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-03.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-03.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-03.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-03.png"
     },
     {
       "code": "Z-04",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-04.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-04.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-04.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-04.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-04.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-04.png"
     },
     {
       "code": "Z-05",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-05.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-05.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-05.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-05.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-05.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-05.png"
     },
     {
       "code": "Z-06",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-06.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-06.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-06.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-06.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-06.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-06.png"
     },
     {
       "code": "Z-07",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-07.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-07.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-07.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-07.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-07.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-07.png"
     },
     {
       "code": "Z-08",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-08.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-08.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-08.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-08.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-08.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-08.png"
     },
     {
       "code": "Z-09",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-09.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-09.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-09.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-09.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-09.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-09.png"
     },
     {
       "code": "Z-10",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-10.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-10.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-10.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-10.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-10.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-10.png"
     },
     {
       "code": "Z-11",
-      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/sheets/Z-11.pdf",
-      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r5/png/Z-11.png",
-      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review/Z-11.png"
+      "pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/sheets/Z-11.pdf",
+      "png_200": "/workspace/tuinoverkapping/werktekeningen/out/r6/png/Z-11.png",
+      "png_175_review": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review/Z-11.png"
     }
   ],
   "quality_checks": [
@@ -244,7 +256,7 @@
       "out_of_frame": [],
       "truncated_count": 0,
       "truncated_sample": [],
-      "max_labels_per_view": 6,
+      "max_labels_per_view": 5,
       "labels_limit": 8,
       "labels_ok": true,
       "qr_ok": true,
@@ -376,7 +388,7 @@
       "out_of_frame": [],
       "truncated_count": 0,
       "truncated_sample": [],
-      "max_labels_per_view": 0,
+      "max_labels_per_view": 1,
       "labels_limit": 8,
       "labels_ok": true,
       "qr_ok": true,
@@ -535,6 +547,50 @@
       "labels_ok": true,
       "qr_ok": true,
       "qr_url": "https://monoshort.github.io/overkapping-ifc-viewer/#d-05",
+      "forbidden_word_hits": 0
+    },
+    {
+      "sheet": "D-06",
+      "scale_ok": true,
+      "min_visible_cap_mm": 2.7,
+      "min_cap_ok": true,
+      "cap_size_count": 4,
+      "cap_sizes_ok": true,
+      "overlap_count": 0,
+      "overlaps": [],
+      "text_line_collision_count": 0,
+      "text_line_collisions": [],
+      "out_of_frame_count": 0,
+      "out_of_frame": [],
+      "truncated_count": 0,
+      "truncated_sample": [],
+      "max_labels_per_view": 2,
+      "labels_limit": 8,
+      "labels_ok": true,
+      "qr_ok": true,
+      "qr_url": "https://monoshort.github.io/overkapping-ifc-viewer/#d-06",
+      "forbidden_word_hits": 0
+    },
+    {
+      "sheet": "D-07",
+      "scale_ok": true,
+      "min_visible_cap_mm": 2.7,
+      "min_cap_ok": true,
+      "cap_size_count": 4,
+      "cap_sizes_ok": true,
+      "overlap_count": 0,
+      "overlaps": [],
+      "text_line_collision_count": 0,
+      "text_line_collisions": [],
+      "out_of_frame_count": 0,
+      "out_of_frame": [],
+      "truncated_count": 0,
+      "truncated_sample": [],
+      "max_labels_per_view": 2,
+      "labels_limit": 8,
+      "labels_ok": true,
+      "qr_ok": true,
+      "qr_url": "https://monoshort.github.io/overkapping-ifc-viewer/#d-07",
       "forbidden_word_hits": 0
     },
     {
@@ -916,6 +972,9 @@
       "cap_px": 21,
       "cap_mm": 2.67
     },
+    "overlay_covered": 315,
+    "overlay_total": 315,
+    "overlay_missing": [],
     "controle_1op1_fouten": 0
   },
   "controle_1op1_r4": {
@@ -925,13 +984,13 @@
     "ifc_elementen": 315,
     "register_delen": 315,
     "z_regels": 102,
-    "qr_gecontroleerd": 30,
+    "qr_gecontroleerd": 32,
     "qr_fout": 0
   },
   "review_files": {
-    "bundle_pdf": "/workspace/tuinoverkapping/werktekeningen/out/r5/Tuinoverkapping-Twente-Werktekeningen-4000x3000-r5.pdf",
-    "png_review_zip": "/workspace/tuinoverkapping/werktekeningen/out/r5/png_review-r5.zip",
-    "zaaglijst_csv": "/workspace/tuinoverkapping/werktekeningen/out/r5/zaaglijst-r5.csv",
-    "zaaglijst_xlsx": "/workspace/tuinoverkapping/werktekeningen/out/r5/zaaglijst-r5.xlsx"
+    "bundle_pdf": "/workspace/tuinoverkapping/werktekeningen/out/r6/Tuinoverkapping-Twente-Werktekeningen-4000x3000-r6.pdf",
+    "png_review_zip": "/workspace/tuinoverkapping/werktekeningen/out/r6/png_review-r6.zip",
+    "zaaglijst_csv": "/workspace/tuinoverkapping/werktekeningen/out/r6/zaaglijst-r5.csv",
+    "zaaglijst_xlsx": "/workspace/tuinoverkapping/werktekeningen/out/r6/zaaglijst-r5.xlsx"
   }
 }

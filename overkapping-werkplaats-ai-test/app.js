@@ -3,7 +3,7 @@
   "use strict";
 
   var STORE = "tt-werkplaats-ai-test-proces-v3";
-  var VERSIE = "aitest20270102w4";
+  var VERSIE = "aitest20270102w5";
   var LIVE = "https://monoshort.github.io/overkapping-werkplaats-ai-test/";
 
   var META = window.ORDER_META || { revisie: "generator r1", datum: "02-01-2027", orders: {}, bladen: [] };
@@ -646,7 +646,7 @@
   }
   function overlaySvg(blad, selRow, klikbaar) {
     var rs = rows(), m = bladMeta(blad);
-    var schaal = 200 / (Number(WT.dpi) || 200);
+    var schaal = (Number(WT.overlay_dpi) || 200) / 200;
     var bw = Math.round(m.w * schaal), bh = Math.round(m.h * schaal);
     if (schaal === 1) { bw = m.w; bh = m.h; }
     var h = '<svg class="hl-overlay" data-overlay="' + esc(blad) + '" viewBox="0 0 ' + bw + " " + bh + '" preserveAspectRatio="none">';
@@ -820,15 +820,36 @@
       if (compact && l.id === "deponti") naam = "Deponti schuifpuien";
       var aantalTekst = compact ? idx.length + " regels · " + stuks + " st" : idx.length + " regels · " + stuks + " stuks";
       out.push({ kop: true, lev: l.id, html: '<div class="ink-h" data-lev="' + l.id + '" title="' + esc(naam) + '"><h3>' + esc(naam) + ' <small>' + aantalTekst + "</small></h3></div>" });
+      var groepen = [], gmap = {};
       idx.forEach(function (i) {
+        var r = rs[i];
+        var gk = [r[1], mm(r[2]), mm(r[3]), isInkoop(r) ? 1 : 0].join("|");
+        if (!gmap[gk]) { gmap[gk] = { rijen: [] }; groepen.push(gmap[gk]); }
+        gmap[gk].rijen.push(i);
+      });
+      groepen.forEach(function (gp) {
+        var i = gp.rijen[0];
         var ink = isInkoop(rs[i]);
         var r = rs[i];
+        if (gp.rijen.length > 1) {
+          var tot = gp.rijen.reduce(function (a, j) { return a + (Number(rs[j][5]) || 0); }, 0);
+          var delen = gp.rijen.map(function (j) { return rs[j][5] + "×" + mm(rs[j][4]); }).join(", ");
+          var kk2 = compact
+            ? '<span class="' + (ink ? "ink-kk" : "ink-zg") + '" title="' + (ink ? "kant-en-klaar" : "zagen") + '">' + (ink ? "K" : "Z") + "</span>"
+            : (ink ? '<span class="ink-kk">kant-en-klaar</span>' : '<span class="ink-zg">zagen</span>');
+          var open2 = isOpenRail(r);
+          var noot2 = open2 ? (compact ? ' <b class="ink-ster" title="open punt Niels: rails op maat geleverd?">*</b>' : '<span class="ink-open">open punt Niels: op maat geleverd?</span>') : "";
+          var maat2 = mm(r[2]) + "×" + mm(r[3]) + " · lengtes " + delen;
+          out.push({ kop: false, lev: l.id, html: '<div class="ink-rij ink-groep" title="' + esc(r[1]) + '"><span class="ink-q">' + tot + '×</span><span class="ink-o">' + esc(String(r[1])) + noot2 + '<small class="ink-len">' + esc(maat2) + "</small></span>" +
+            '<span class="ink-m"></span><span>' + kk2 + "</span></div>" });
+          return;
+        }
         var kk = compact
           ? '<span class="' + (ink ? "ink-kk" : "ink-zg") + '" title="' + (ink ? "kant-en-klaar" : "zagen") + '">' + (ink ? "K" : "Z") + "</span>"
           : (ink ? '<span class="ink-kk">kant-en-klaar</span>' : '<span class="ink-zg">zagen</span>');
         var open = isOpenRail(r);
         var noot = open ? (compact ? ' <b class="ink-ster" title="open punt Niels: rails op maat geleverd?">*</b>' : '<span class="ink-open">open punt Niels: op maat geleverd?</span>') : "";
-        var naamR = compact ? inkoopAfkort(r[1]) : inkoopKort(r[1]);
+        var naamR = String(r[1]);
         var d = mm(r[2]), br = mm(r[3]), le = mm(r[4]);
         var maat = compact ? d + "×" + br + "×" + le : d + " × " + br + " × " + le;
         out.push({ kop: false, lev: l.id, html: '<div class="ink-rij" title="' + esc(r[1]) + '"><span class="ink-q">' + esc(r[5]) + '×</span><span class="ink-o">' + esc(naamR) + noot + "</span>" +
@@ -895,11 +916,13 @@
     }
 
     var pages = verdeel(nCols);
-    if (compact && pages.length > 2) {
-      box.classList.add("ink-smal");
-      nCols = 3;
-      pages = verdeel(nCols);
-    }
+    if (compact) box.classList.add("ink-smal");
+    // kies het aantal kolommen met de minste pagina's; bij gelijk aantal de breedste kolommen
+    var kandidaten = compact ? [3, 4, 5, 6] : [2, 3, 4];
+    kandidaten.forEach(function (n) {
+      var proef = verdeel(n);
+      if (proef.length < pages.length) { pages = proef; nCols = n; }
+    });
     // laatste controle: als een kolom door afronding toch te vol is, verdeel opnieuw met minder hoogte
     var testCols = box.querySelectorAll(".ink-col");
     var teVol = function () {
@@ -1238,13 +1261,34 @@
       strip.style.height = Math.floor(ah) + "px";
       var f = pasMaat(m, m.hoofd, aw - b - gap, ah);
       zetMain(m.hoofd, f);
+      stage.classList.remove("strip-onder");
+      strip.style.marginTop = "";
+      // Hoge schermen: strook onder de tekening als de tekening daardoor groter wordt.
+      if (!stripDicht && window.innerHeight > 680) {
+        var bandH = Math.max(250, Math.min(310, ah * .40)) - 8;
+        var fo = pasMaat(m, m.hoofd, aw, ah - bandH - gap);
+        if (fo.schaal > f.schaal * 1.04) {
+          stage.classList.add("strip-onder");
+          strip.style.width = Math.floor(aw) + "px";
+          strip.style.height = Math.floor(bandH) + "px";
+          strip.style.marginTop = gap + "px";
+          zetMain(m.hoofd, fo);
+          main.style.marginLeft = Math.floor((aw - fo.w) / 2) + "px";
+          main.style.marginRight = "auto";
+        } else {
+          main.style.marginLeft = "";
+          main.style.marginRight = "";
+        }
+      }
       if (stripDicht) return;
       var sub = stage.querySelector(".sheet-sub");
       var pb = notes.querySelector("p");
       var knop = notes.querySelector(".strip-knop");
       var tv = window.innerWidth >= 1800;
-      var innerW = notes.clientWidth - 18;
-      var tf = pasMaat(m, m.tabel, innerW - 2, ah * .52);
+      var onder = stage.classList.contains("strip-onder");
+      var ruimteH = onder ? Math.max(80, strip.clientHeight - (knop ? knop.offsetHeight : 0) - 16) : ah;
+      var innerW = onder ? Math.min(notes.clientWidth * .34, 340) : notes.clientWidth - 18;
+      var tf = pasMaat(m, m.tabel, innerW - 2, onder ? ruimteH : ah * .52);
       sub.hidden = window.innerHeight <= 680;
       // Laag scherm: de strook toont alleen de werkinformatie; de kenmerk tabel blijft zichtbaar op de tekening.
 
@@ -1259,11 +1303,11 @@
         pb.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:5px;flex:none;";
         var inhoud = stage.querySelector(".strip-inhoud");
         var nodig = knop.offsetHeight + inhoud.scrollHeight + 22;
-        if (nodig <= ah) break;
+        if (nodig <= (onder ? strip.clientHeight : ah)) break;
       }
       // Als de notities toch niet passen, verklein de kenmerk tabel.
       var inhoud2 = stage.querySelector(".strip-inhoud");
-      var over = knop.offsetHeight + inhoud2.scrollHeight + 22 - ah;
+      var over = knop.offsetHeight + inhoud2.scrollHeight + 22 - (onder ? strip.clientHeight : ah);
       if (over > 0 && tf.h > over + 40) {
         var tf2 = pasMaat(m, m.tabel, tf.w, tf.h - over - 2);
         sub.style.width = Math.floor(tf2.w) + "px";
@@ -1342,6 +1386,25 @@
       strook.style.cssText = "position:absolute;left:0;bottom:0;width:" + Math.floor(aw2) + "px;height:" + Math.floor(tabelH + 2) + "px";
       tabellen.style.cssText = "width:" + Math.floor(aw2) + "px;height:" + Math.floor(tabelH + 2) + "px";
       zetHalveTabellen(tabelW);
+      // Werkplaatsinformatie onder naast de palentabellen als de tekening daardoor groter wordt.
+      if (window.innerWidth >= 1280 && window.innerHeight > 680) {
+        var noteB = Math.max(170, Math.min(300, aw2 * .26));
+        var tabW2 = Math.floor((aw2 - noteB - gap - 4) / 2);
+        var tabH2 = tabW2 / tabelVerhouding;
+        var boven2 = Math.floor(ah2 - tabH2 - gap - 3);
+        var f2 = pasMaat(m, c1, aw2, boven2);
+        if (f2.schaal > f1.schaal * 1.03 && tabW2 > 200) {
+          zetMain(c1, f2);
+          main.style.left = Math.floor((aw2 - f2.w) / 2) + "px";
+          main.style.top = Math.floor((boven2 - f2.h) / 2) + "px";
+          extra.style.cssText = "position:absolute;right:0;bottom:0;width:" + Math.floor(noteB) + "px;height:" + Math.floor(tabH2 + 2) + "px";
+          var strookW = Math.floor(aw2 - noteB - gap);
+          strook.style.cssText = "position:absolute;left:0;bottom:0;width:" + strookW + "px;height:" + Math.floor(tabH2 + 2) + "px";
+          tabellen.style.cssText = "width:" + strookW + "px;height:" + Math.floor(tabH2 + 2) + "px";
+          zetHalveTabellen(tabW2);
+          bovenH = boven2;
+        }
+      }
       notes2.classList.remove("ruim");
       var pp = notes2.querySelector("p");
       for (var ns of [window.innerWidth >= 1800 ? 17 : 15, 14, 13, 12.5, 12, 11.5, 11]) {
@@ -1349,6 +1412,15 @@
         notes2.style.lineHeight = "1.25";
         pp.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:4px;flex:none;";
         if (notes2.scrollHeight <= notes2.clientHeight + 1 && pp.getBoundingClientRect().bottom <= notes2.getBoundingClientRect().bottom - 2) break;
+      }
+      // Past de tekst nog niet: minder ruimte om de tekst, zodat niets wordt afgekapt.
+      if (notes2.scrollHeight > notes2.clientHeight + 1 || pp.getBoundingClientRect().bottom > notes2.getBoundingClientRect().bottom - 2) {
+        notes2.style.padding = "3px 6px";
+        notes2.style.gap = "1px";
+        pp.style.gap = "2px";
+      } else {
+        notes2.style.padding = "";
+        notes2.style.gap = "";
       }
     }
 
@@ -1736,6 +1808,10 @@
     var items = Array.prototype.slice.call(lijst.querySelectorAll(".lijst-item"));
     if (!items.length) return;
     items.forEach(function (el) { el.hidden = false; el.style.flex = ""; });
+    if ((state.step === 1 || state.step === 2) && window.innerWidth > 700 && lijst.classList.contains("lev-datums")) {
+      lijst.parentElement.querySelectorAll(".zpager").forEach(function (el) { el.remove(); });
+      return;
+    }
     var avail = lijst.clientHeight - 1;
     var key = "s" + state.step + (state.step === 12 ? state.oplTab : "");
     var pages = [];
@@ -1812,6 +1888,7 @@
       renderProgress();
       renderDraw();
       renderSide();
+      if (state.step === 1 || state.step === 2) inkoopPagineren();
       renderBottom();
       if (!$("extraModal").hidden) renderExtra();
     } finally { rendering = false; }
